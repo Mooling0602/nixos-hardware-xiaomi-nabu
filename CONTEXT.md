@@ -1,0 +1,23 @@
+# Nabu: technical context
+
+## Scope and state
+
+Xiaomi Pad 5 only (`xiaomi,nabu`, `qcom,sm8150`, AArch64). Independent preparation for nixos-hardware. `main` targets 7.3.11, `6.17` is a separate control, and `7.4` is reserved. No branch imports another. The host owns the root filesystem, boot loader, policy and recovery.
+
+- [Entry](default.nix): overridable kernel, DTB, graphics and wireless database. [Flake](flake.nix) exports the same module without pinning the consumer’s nixpkgs.
+- [Kernel](kernel.nix): [Kumar-Jy/linux](https://github.com/Kumar-Jy/linux/tree/578ad5fa057514e2f464c365b524a9489f522624) at `578ad5fa057514e2f464c365b524a9489f522624`. Use `nabu_defconfig`, not the extra `sm8150.config` fragment which changes module placement and release suffix. Expect `7.3.11-krjy`, EFI Image and `qcom/sm8150-xiaomi-nabu.dtb`. UFS, PHY, MSM, panel and backlight should be built in. The recipe requests modular touch, ath10k, Bluetooth UART and audio.
+- [Firmware](modules/firmware.nix): built-in MSM needs explicit initrd paths. The touch driver is `nt36523_ts`, not the panel. [Local packaging](firmware.nix) maps flat files with priority 4. A system build checks the merged firmware tree, not license, authenticity, calibration, actual loading or initrd contents.
+- [Qualcomm](modules/qualcomm.nix): QRTR and PD mapping belong in the kernel. The [TFTP server](https://github.com/linux-msm/tqftpserv/blob/408ca1ed5e4e0a9ac3650b13d3f3c60079b3e2a3/translate.c) tries the sysfs firmware path first and supports zstd. The rmtfs device can arrive late. The optional ath10k workaround runs on shutdown, not on a normal service restart.
+- [Audio](modules/audio.nix): merge reviewed UCM2 fragments with standard profiles for the selected PipeWire service scope. No fixed card number, mixer script or bundled routes.
+
+## Evidence and unresolved risks
+
+[Tests](tests/eval.nix) use nixpkgs `c4761e97a7a1219b83355ea42658cecc5f6d9b40`. Default evaluation inspects requested Kconfig values. [Feature tests](tests/features.nix) override the kernel to exercise service derivations without downloading Linux. Full source retrieval previously timed out. Generated Kconfig, 7.3.11 system derivation, compilation, boot and hardware acceptance are unverified. See [validation](TESTING.md).
+
+The 2026-12-30 running control used [nabu-system](https://github.com/Mooling0602/nabu-nixos-wm/tree/f1e7199f9faad625d4ffa7af666b149f6154d621) and its own nixpkgs `83199d0d373dd3ac2b9a1996b1d0263f76ab7a4c`. Package `6.17.0-sm8150` reports `6.17.0`. Its patches cover Hall wake, FTS, ath10k thermal handling and IDTP9418 logging. They were not automatically ported. The control used modular panel and backlight, built-in UFS and MSM, and zstd firmware.
+
+- `linux-firmware 20260810` supplied WCN3990 board and firmware files. [Device firmware](https://gitlab.postmarketos.org/panpanpanpan/nabu-firmware) revision `1` supplied GPU, touch and DSP files (source NAR `sha256-Pjd0UOGJRieau94MNERWfOFvFZItu4X3wLlBPp1atmg=`). The host added `wireless-regdb 2026.09.03`. Recipe metadata does not establish redistribution rights.
+- Reference ALSA card `X5` bypassed UCM and used a QUAT TDM route, 4 ms ramp and analog setting 5 on BR/TR/BL/TL. [Alternative UCM](https://github.com/scorpiofifth/xiaomi-nabu-flake/tree/fbb79cb54e3511cf525942523ae6431351d03d61) used 8. Neither value is a certified limit. Discovery, calibration, protection and capture routing need independent checks.
+- Keep stock [UPower 1.91.6](https://gitlab.freedesktop.org/upower/upower/-/blob/v1.91.6/src/linux/up-device-supply-battery.c#L504-512). The [older 6.16 port](https://github.com/scorpiofifth/xiaomi-nabu-flake/blob/fbb79cb54e3511cf525942523ae6431351d03d61/packages/linux-nabu/patches/0013-power-supply-Add-driver-for-Qualcomm-PMIC-fuel-gauge.patch#L770-L786) exposed the raw PMIC sign. Its [workaround](https://github.com/scorpiofifth/xiaomi-nabu-flake/blob/fbb79cb54e3511cf525942523ae6431351d03d61/overlays/upower/no-negative-current-check.patch) removes the negative-current check for every battery. The [7.3.11 gauge](https://github.com/Kumar-Jy/linux/blob/578ad5fa057514e2f464c365b524a9489f522624/drivers/power/supply/qcom_bms/qcom_fg.c#L1152-L1153) already inverts to charge-positive. [BMS status](https://github.com/Kumar-Jy/linux/blob/578ad5fa057514e2f464c365b524a9489f522624/drivers/power/supply/qcom_bms/qcom_bms.c#L710-L750) can change before the current settles. A transient mismatch is not evidence of inverted polarity.
+- EFI and PMIC RTC numbering can change. Do not infer the need for a fixed RTC alias or power-key policy from the control.
+- Before upstreaming: review maintenance and licensing per package, retest pinned stable and unstable, and confirm placement and exports with maintainers.
