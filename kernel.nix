@@ -112,5 +112,12 @@ kernel.overrideAttrs (prev: {
       echo "Missing Xiaomi Pad 5 DTB" >&2
       exit 1
     }
+
+    # Keep the upstream terms with each independently downloadable output.
+    for output in "$out" "$modules"; do
+      notices="$output/share/licenses/linux-nabu"
+      mkdir -p "$notices"
+      cp -R "$src/COPYING" "$src/LICENSES" "$notices/"
+    done
   '';
 })

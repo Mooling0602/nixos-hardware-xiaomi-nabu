@@ -4,38 +4,50 @@
 
 ## Offline checks
 
-Run from the checkout with `nix-command`, flakes, nixfmt and the nixpkgs snapshot from [the test host](tests/eval.nix) cached. No command below installs or activates a system.
+Run at the checkout root with Bash, `nix-command`, flakes, jq, zstd, nixfmt, ShellCheck, actionlint and the [pinned nixpkgs](nixpkgs.nix) cached. This does not build Linux or activate a system.
 
 ```sh
-nixfmt --check *.nix modules/*.nix tests/*.nix
-for f in *.nix modules/*.nix tests/*.nix; do nix-instantiate --parse "$f" >/dev/null || exit 1; done
-nix flake check --offline --no-build --no-write-lock-file "path:$PWD"
-nix eval --offline --option allow-import-from-derivation false --json --file tests/eval.nix --apply 'test: test {}'
+bash ci/check.sh
 ```
 
 These check module exports, defaults, requested kernel settings, overrides and [optional services](tests/features.nix). The feature tests use a substitute kernel and an empty UCM package. The test root is fictional. Do not deploy it.
 
 With a cached [kernel source](kernel.nix) and real firmware packages, the test accepts `{ full = true; firmware = [ … ]; }` instead of `{}` to evaluate the kernel, initrd, system derivations and boot loader DTB path. A first fetch can be large. Full evaluation is not a build.
 
-## Kernel-only builds and Cachix
+## Kernel builds and Cachix
 
-Run this Bash example from the checkout on native `aarch64-linux`, for example a [GitHub Actions runner](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) labeled `ubuntu-24.04-arm` with Nix installed and `nix-command` enabled. Check free space first. The build may exceed the runner’s disk or [time limit](https://docs.github.com/en/actions/reference/limits). It does not build an initrd or push anything.
+The [workflow](.github/workflows/kernel.yml) checks pushes and PRs targeting `main` without a cache token. [Release tests](tests/release.sh) use tiny fixtures and mocked uploads. Only a manual run on the original repository’s `main` builds Linux on [native ARM64](https://docs.github.com/en/actions/reference/runners/github-hosted-runners). Check disk space and [job limits](https://docs.github.com/en/actions/reference/limits). A full flake check may fetch Linux even with `--no-build`.
+
+To reproduce a build without publishing, run on `aarch64-linux` from a clean checkout:
 
 ```bash
-set -euo pipefail
-outputs=$(nix build --no-link --print-out-paths -f tests/eval.nix --arg kernelOnly true out modules)
-mapfile -t paths <<< "$outputs"
-[[ ${#paths[@]} == 2 ]]
-closure=$(nix-store -qR "${paths[@]}" | sort -u)
-printf '%s\n' "$closure"
-[[ "$closure" == "$(sort -u <<< "$outputs")" ]]
+nix flake check --no-build --no-write-lock-file
+nix build -L --no-link --print-out-paths '.#kernel^out,modules' .#kernel-source
+GITHUB_STEP_SUMMARY=/dev/stdout bash ci/release.sh check
 ```
 
-`kernelOnly` selects the kernel and modules from [the test host](tests/eval.nix) instead of the system report. Only the output selectors were verified offline, not a full build or its closure.
+The [audit](ci/release.sh) checks Image, the board DTB, driver files, notices, final configuration and the exact runtime closures. Nonempty `CONFIG_EXTRA_FIRMWARE` or `CONFIG_INITRAMFS_SOURCE` blocks publication. This cannot establish licensing or detect arbitrary embedded bytes. Review source changes for blobs and [redistribution requirements](THIRD_PARTY.md). Never upload firmware, initrd, the development output or the system closure.
 
-The check stops on extra dependencies. Also inspect the final kernel configuration (`CONFIG_EXTRA_FIRMWARE`) and the output contents for embedded blobs. Follow the [source and license requirements](THIRD_PARTY.md). Keep firmware and initrd assembly local. The host must request the same store paths for cache hits: match nixpkgs, patches, configuration and overlays, not just the kernel version.
+### Maintainer procedure
 
-For an approved release only, use `printf '%s\n' "$outputs" | cachix push "$CACHE_NAME"` with those verified paths. [Cachix pushes dependencies too](https://docs.cachix.org/pushing). Avoid store-wide watching and [automatic pushes](https://docs.cachix.org/continuous-integration-setup/github-actions); give a cache-scoped write token only to a trusted, protected publishing step, never to pull requests. Configure the cache URL and trusted public key on the consuming host, not in this module.
+1. Protect `main` and the GitHub `cachix` environment. Restrict deployments to `main` and require review. Set `CACHIX_AUTH_TOKEN` only as an environment secret with write access to `xiaomi-nabu` alone. The token is needed only for publication.
+2. Run **Nabu kernel** with `publish` unchecked. Review the sizes, source and results. The default `NABU_MAX_MIB` variable caps one publication at 700 MiB of total NAR bytes before Cachix compression. It is **not** a live free-space check. Check account usage including other caches and retained source pins before every release.
+3. Run again on the reviewed commit with `publish` enabled. The build runs again. Automatic uploads are disabled. The workflow verifies the public key and current `main`, then pushes, pins and verifies source before binaries. It checks pin targets, signatures and remote contents. On partial failure inspect all three pins and retry the same revision; updates are not atomic.
+
+### Corresponding source and retention
+
+The [source output](ci/source.nix) contains the original Linux tree and nixpkgs (including build and install scripts) as two `.tar.zst` archives, the revision, final `.config`, ordered patches, project recipe, COPYING and LICENSES. Each binary output carries upstream terms. The source pin is keyed by the kernel output hash. To retrieve it for a published revision, use its checkout or substitute the known kernel store path below. Use a host already trusting the [project cache](README.md).
+
+```bash
+kernel=$(nix eval --raw .#packages.aarch64-linux.kernel.outPath)
+name=${kernel##*/}
+source=$(cachix pins get xiaomi-nabu "nabu-source-${name%%-*}" --json |
+  jq -er '.lastRevision | select(.orphaned == false) | .storePath')
+nix copy --from https://xiaomi-nabu.cachix.org "$source"
+printf '%s\n' "$source"
+```
+
+The [pins](https://docs.cachix.org/pins) `nabu-aarch64-linux-kernel` and `nabu-aarch64-linux-modules` protect only the newest revision each. Older binaries can remain available after losing protection. Never expire a corresponding source pin while either binary is distributed. Keep a backup. [Garbage collection](https://docs.cachix.org/garbage-collection) operates across caches in one account, not per subdomain. No pin is deleted automatically by this workflow.
 
 ## Device acceptance
 

@@ -4,38 +4,50 @@
 
 ## 离线检查
 
-在仓库根目录运行，需启用 `nix-command` 和 flakes，安装 nixfmt 并缓存[测试主机](tests/eval.nix)固定的 nixpkgs 快照。以下命令不会安装或激活系统。
+在仓库根目录运行，需要 Bash、`nix-command`、flakes、jq、zstd、nixfmt、ShellCheck、actionlint，并缓存[固定的 nixpkgs](nixpkgs.nix)。此检查不会编译 Linux 或激活系统。
 
 ```sh
-nixfmt --check *.nix modules/*.nix tests/*.nix
-for f in *.nix modules/*.nix tests/*.nix; do nix-instantiate --parse "$f" >/dev/null || exit 1; done
-nix flake check --offline --no-build --no-write-lock-file "path:$PWD"
-nix eval --offline --option allow-import-from-derivation false --json --file tests/eval.nix --apply 'test: test {}'
+bash ci/check.sh
 ```
 
 检查覆盖模块导出、默认值、内核配置请求、主机覆盖和[可选服务](tests/features.nix)。功能测试使用替代内核及空 UCM 包。测试根设备是占位符，不可部署。
 
 已有[内核源码](kernel.nix)缓存和实际固件包时，可用 `{ full = true; firmware = [ … ]; }` 代替测试参数 `{}`，进一步求值内核、initrd、系统派生和引导器的 DTB 路径。首次取源可能需要较大下载量。完整求值不等于构建。
 
-## 仅构建内核与使用 Cachix
+## 内核构建和 Cachix
 
-在原生 `aarch64-linux` 环境的仓库根目录用 Bash 运行下例，例如安装了 Nix 并启用 `nix-command` 的 [GitHub Actions 运行器](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) `ubuntu-24.04-arm`。先检查可用空间，构建可能超出磁盘容量或[时限](https://docs.github.com/en/actions/reference/limits)。此命令不构建 initrd，也不上传任何内容。
+[工作流](.github/workflows/kernel.yml)对 `main` 的推送和 PR 进行无缓存令牌检查。[发布测试](tests/release.sh)使用小型样例和模拟上传。只有在原仓库 `main` 手动运行时才会在[原生 ARM64](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) 上编译内核。注意磁盘空间和[作业时限](https://docs.github.com/en/actions/reference/limits)。完整 Flake 检查即使使用 `--no-build` 也可能拉取内核源码。
+
+在 `aarch64-linux` 上从干净检出复现构建，不发布：
 
 ```bash
-set -euo pipefail
-outputs=$(nix build --no-link --print-out-paths -f tests/eval.nix --arg kernelOnly true out modules)
-mapfile -t paths <<< "$outputs"
-[[ ${#paths[@]} == 2 ]]
-closure=$(nix-store -qR "${paths[@]}" | sort -u)
-printf '%s\n' "$closure"
-[[ "$closure" == "$(sort -u <<< "$outputs")" ]]
+nix flake check --no-build --no-write-lock-file
+nix build -L --no-link --print-out-paths '.#kernel^out,modules' .#kernel-source
+GITHUB_STEP_SUMMARY=/dev/stdout bash ci/release.sh check
 ```
 
-`kernelOnly` 从[测试主机](tests/eval.nix)选择内核和模块，不返回系统报告。仅离线验证了输出选择，尚未验证完整构建及其闭包。
+[发布前检查](ci/release.sh)核对 Image、板级 DTB、驱动文件、许可、最终配置和运行时闭包。`CONFIG_EXTRA_FIRMWARE` 或 `CONFIG_INITRAMFS_SOURCE` 非空会阻止发布。自动检查不能证明授权，也不能发现所有内嵌二进制。请审查源码变动中的固件及[再分发要求](THIRD_PARTY.zh.md)。禁止上传设备固件、initrd、开发输出或系统闭包。
 
-出现额外依赖时检查会失败。还须检查最终内核配置（`CONFIG_EXTRA_FIRMWARE`）和输出内容，排除内嵌固件，并遵守[源码与许可要求](THIRD_PARTY.zh.md)。固件和 initrd 留在本地组装。缓存命中要求主机请求相同的存储路径，须对齐 nixpkgs、补丁、配置和覆盖层，仅版本号相同并不足够。
+### 维护者操作
 
-仅在批准发布后，才可对上面核验过的路径使用 `printf '%s\n' "$outputs" | cachix push "$CACHE_NAME"`。[Cachix 还会推送依赖](https://docs.cachix.org/pushing)。避免监听整个存储或[自动推送](https://docs.cachix.org/continuous-integration-setup/github-actions)；仅向受保护、可信的发布步骤提供限定缓存的写入令牌，不向拉取请求提供。缓存地址和可信公钥由使用缓存的主机配置，不写入本模块。
+1. 保护 `main` 和 GitHub 的 `cachix` 环境，限制仅 `main` 可部署并要求审核。只把限定写入 `xiaomi-nabu` 的 `CACHIX_AUTH_TOKEN` 设为该环境的 Secret。仅发布时需要令牌。
+2. 运行 **Nabu kernel**，先不勾选 `publish`。审核体积、源码和结果。变量 `NABU_MAX_MIB` 默认限制单次发布在 Cachix 压缩前的 NAR 总量不超过 700 MiB，**并非实时剩余容量检查**。每次发布前核对账户总占用，包括其他缓存和保留的源码 pin。
+3. 确保 `main` 还是已审核的提交，勾选 `publish` 再次运行，届时会重新构建。自动上传已关闭。流程核对公钥和 `main`，先上传、固定并验证源码，再发布内核和模块，并检查 pin 目标、签名和远端内容。更新不是原子操作；部分失败时检查三个 pin 后重试同一版本。
+
+### 对应源码和保留策略
+
+[源码输出](ci/source.nix)包含原始 Linux 树和 nixpkgs（含构建、安装脚本）两份 `.tar.zst` 归档，以及修订号、最终 `.config`、有序补丁、项目配方、COPYING 和 LICENSES。两个二进制输出各自携带上游许可。源码 pin 以内核输出的存储哈希命名。在已信任[项目缓存](README.zh.md)的主机上检出对应已发布版本，或直接用已知的内核存储路径替代第一行，即可获取：
+
+```bash
+kernel=$(nix eval --raw .#packages.aarch64-linux.kernel.outPath)
+name=${kernel##*/}
+source=$(cachix pins get xiaomi-nabu "nabu-source-${name%%-*}" --json |
+  jq -er '.lastRevision | select(.orphaned == false) | .storePath')
+nix copy --from https://xiaomi-nabu.cachix.org "$source"
+printf '%s\n' "$source"
+```
+
+[固定项](https://docs.cachix.org/pins) `nabu-aarch64-linux-kernel` 与 `nabu-aarch64-linux-modules` 各保护最新一版。旧二进制解除保护后仍可能可以下载。任一二进制仍在分发时，不要删除对应源码 pin，并保留备份。[垃圾回收](https://docs.cachix.org/garbage-collection)在同一账户的多个缓存间进行，不按子域名隔离。工作流不会自动删除 pin。
 
 ## 真机验收
 

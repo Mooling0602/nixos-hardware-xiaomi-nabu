@@ -1,0 +1,71 @@
+name: Nabu kernel
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish and pin reviewed source, kernel and modules on xiaomi-nabu
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32
+      - name: Lint and evaluate without fetching Linux
+        run: |
+          nix shell --impure --expr 'let p = import (import ./nixpkgs.nix) { config = {}; overlays = []; }; in [p.nixfmt p.shellcheck.bin p.actionlint p.zstd.bin]' \
+            -c bash ci/check.sh
+
+  kernel:
+    needs: check
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+      github.repository == 'Mooling0602/nixos-hardware-xiaomi-nabu'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 355
+    concurrency: nabu-kernel-main
+    environment: cachix
+    env:
+      NABU_MAX_MIB: ${{ vars.NABU_MAX_MIB }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32
+      - name: Build only the kernel, modules and corresponding source
+        run: |
+          df -h / /nix
+          nix flake check --no-build --no-write-lock-file
+          host=$(nix eval --raw -f tests/eval.nix --apply 'test: (test { kernelOnly = true; }).out.drvPath')
+          test "$host" = "$(nix eval --raw .#kernel.drvPath)"
+          nix build -L --no-link --print-out-paths --cores 4 --max-jobs 1 \
+            '.#kernel^out,modules' .#kernel-source
+      - name: Verify outputs and report size
+        run: bash ci/release.sh check
+      - uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18.0.0
+        if: inputs.publish
+        with:
+          name: xiaomi-nabu
+          skipPush: true
+          skipAddingSubstituter: true
+      - name: Verify source retention before publishing binaries
+        if: inputs.publish
+        env:
+          CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+        run: bash ci/release.sh publish
+      - name: Show runner space
+        if: always()
+        run: df -h / /nix

@@ -29,6 +29,24 @@ a630_sqe.fw     a640_gmu.bin     a640_zap.mbn     novatek_nt36523_fw.bin
 
 For remote processors, also supply `adsp.mbn`, `cdsp.mbn`, `modem.mbn` and `wlanmdsp.mbn`. The recipe can also install `modemuw.jsn`, `venus.mbn` and `cs35l41-dsp1-spk-prot.wmfw`. It does not supply speaker calibration. Keep generic WCN3990 firmware available. The [build check](modules/firmware.nix) rejects missing or empty required files in the merged firmware tree (raw or `.zst`). It does not verify compatibility or redistribution rights.
 
+## Optional prebuilt kernel
+
+The module does not enable a cache. To request the same kernel as CI, use the following host module with your pinned `nabu` flake input in scope. Keep your firmware configuration. Add the cache settings only if you trust this signing key; they must be active **before** the build.
+
+```nix
+{ pkgs, ... }:
+{
+  imports = [ nabu.nixosModules.xiaomi-pad-5 ];
+  boot.kernelPackages = pkgs.linuxPackagesFor nabu.packages.aarch64-linux.kernel;
+  nix.settings = {
+    extra-substituters = [ "https://xiaomi-nabu.cachix.org" ];
+    extra-trusted-public-keys = [ "xiaomi-nabu.cachix.org-1:66LXnj7giR9gWfY0T6RXw2ijLx9ebTMsPdxvdD9A5cQ=" ];
+  };
+}
+```
+
+A public cache is not proof of a published build. Check availability with `nix build --dry-run` before rebuilding. Extra kernel patches, a different configuration or a different store path may still require compilation. See [CI, retention and corresponding source](TESTING.md).
+
 ## What the profile changes
 
 The defaults select `aarch64-linux`, the [board kernel](kernel.nix), `qcom/sm8150-xiaomi-nabu.dtb`, graphics and the wireless regulatory database. The initrd explicitly requests three GPU firmware files. The generic PC module set is off by default. Add any drivers needed for your own storage or unlock devices. If you override the kernel, recheck built-in UFS, display drivers and the DTB.

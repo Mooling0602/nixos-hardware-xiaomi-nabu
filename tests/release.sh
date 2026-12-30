@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# Exercise the release gates with tiny archives and no network access.
+set -euo pipefail
+tmp=$(mktemp -d)
+trap 'rm -rf -- "${tmp:?}"' EXIT
+export tmp GITHUB_STEP_SUMMARY="$tmp/summary" GITHUB_SHA=test CACHIX_AUTH_TOKEN=fixture
+export NABU_MAX_MIB=5
+export image="$tmp/hash-linux" mods="$tmp/modules" src="$tmp/src"
+export linux="$tmp/linux" configFile="$tmp/config" recipe="$tmp/recipe"
+export nixpkgs="$tmp/nixpkgs" revision=fixture out="$src"
+mkdir -p "$linux/LICENSES/preferred" "$recipe" "$nixpkgs" "$image/dtbs/qcom" "$mods/lib/modules/test/kernel"
+printf 'CONFIG_ARM64=y\nCONFIG_EXTRA_FIRMWARE=""\nCONFIG_INITRAMFS_SOURCE=""\n' > "$configFile"
+for file in "$linux"/{COPYING,LICENSES/preferred/GPL-2.0} "$recipe/kernel.nix" "$tmp/example.patch" \
+  "$image"/{Image,dtbs/qcom/sm8150-xiaomi-nabu.dtb} "$mods/lib/modules/test/kernel"/{nt36523_ts,spi-geni-qcom,ath10k_snoc}.ko.zst; do
+  echo test > "$file"
+done
+for root in "$image" "$mods"; do
+  mkdir -p "$root/share/licenses/linux-nabu"
+  cp -R "$linux"/{COPYING,LICENSES} "$root/share/licenses/linux-nabu/"
+done
+bash ci/source.sh "$tmp/example.patch"
+cmp "$src/patches/example.patch" "$tmp/example.patch"
+tar --zstd -tf "$src/linux.tar.zst" | grep -Fx ./COPYING
+
+nix-store() {
+  shift
+  printf '%s\n' "$@"
+  if [[ ${FAIL:-} == closure ]]; then echo firmware; fi
+}
+nix() {
+  case "$*" in
+    *kernel.outPath) echo "$tmp/hash-linux" ;;
+    *kernel.modules.outPath) echo "$mods" ;;
+    *kernel-source.outPath) echo "$src" ;;
+    *kernel.modDirVersion) echo test ;;
+    *kernel.nabuRevision) echo fixture ;;
+    path-info\ --json*) echo '[{"narSize":2097152}]' ;;
+    path-info*) : ;;
+    store\ verify*) [[ ${FAIL:-} != signature ]] ;;
+    *) return 1 ;;
+  esac
+}
+git() { echo test; }
+curl() { echo '{"isPublic":true,"publicSigningKeys":["xiaomi-nabu.cachix.org-1:66LXnj7giR9gWfY0T6RXw2ijLx9ebTMsPdxvdD9A5cQ="]}'; }
+cachix() {
+  echo "$*" >> "$tmp/log"
+  case $1 in
+    push) : ;;
+    pin) echo "$4" > "$tmp/pin" ;;
+    pins) jq -n --arg p "$(<"$tmp/pin")" '{lastRevision:{storePath:$p, orphaned:(env.FAIL=="pin")}, keep:{tag:"Revisions",contents:1}}' ;;
+    *) return 1 ;;
+  esac
+}
+export -f nix-store nix git curl cachix
+
+reject() {
+  : > "$tmp/log"
+  if bash ci/release.sh publish > "$tmp/error" 2>&1; then echo "unexpected publication: $1" >&2; exit 1; fi
+  grep -Fq "$1" "$tmp/error"
+  [[ ! -s $tmp/log ]]
+}
+
+bash ci/release.sh check
+[[ ! -e $tmp/log ]]
+FAIL=closure reject "unexpected kernel closure"
+GITHUB_SHA=stale reject "main moved"
+NABU_MAX_MIB=1 reject "budget exceeded"
+CACHIX_AUTH_TOKEN="" reject "missing cache write token"
+echo 'CONFIG_EXTRA_FIRMWARE="blob"' >> "$src/.config"
+reject "embedded firmware"
+cp "$configFile" "$src/.config"
+echo 'CONFIG_INITRAMFS_SOURCE="initrd"' >> "$src/.config"
+reject "embedded firmware"
+cp "$configFile" "$src/.config"
+for reason in pin signature; do
+  : > "$tmp/log"
+  if FAIL=$reason bash ci/release.sh publish; then exit 1; fi
+  grep -Fxq "push xiaomi-nabu $src" "$tmp/log"
+  if grep -Fq "$image" "$tmp/log"; then exit 1; fi
+done
+: > "$tmp/log"
+bash ci/release.sh publish
+grep -Fxq "pin xiaomi-nabu nabu-source-hash $src --keep-revisions 1" "$tmp/log"
+grep -Fxq "pin xiaomi-nabu nabu-aarch64-linux-kernel $image --keep-revisions 1" "$tmp/log"
+grep -Fxq "pin xiaomi-nabu nabu-aarch64-linux-modules $mods --keep-revisions 1" "$tmp/log"

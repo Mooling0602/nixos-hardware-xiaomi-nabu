@@ -29,6 +29,24 @@ a630_sqe.fw     a640_gmu.bin     a640_zap.mbn     novatek_nt36523_fw.bin
 
 启用协处理器服务时还需 `adsp.mbn`、`cdsp.mbn`、`modem.mbn` 和 `wlanmdsp.mbn`。配方还可安装 `modemuw.jsn`、`venus.mbn` 和 `cs35l41-dsp1-spk-prot.wmfw`，但不提供扬声器校准数据。请保留通用 WCN3990 固件。[构建时检查](modules/firmware.nix)会在合并后的固件树中查找必需文件（原始或 `.zst`），缺失或为空时报错。它不验证兼容性或再分发许可。
 
+## 可选预编译内核
+
+模块不会启用缓存。要请求与 CI 一致的内核，在能访问已锁定 Flake 输入 `nabu` 的主机配置中加入以下模块，保留原有固件配置。仅当你信任此签名公钥时才添加缓存设置，且须在**构建前**生效。
+
+```nix
+{ pkgs, ... }:
+{
+  imports = [ nabu.nixosModules.xiaomi-pad-5 ];
+  boot.kernelPackages = pkgs.linuxPackagesFor nabu.packages.aarch64-linux.kernel;
+  nix.settings = {
+    extra-substituters = [ "https://xiaomi-nabu.cachix.org" ];
+    extra-trusted-public-keys = [ "xiaomi-nabu.cachix.org-1:66LXnj7giR9gWfY0T6RXw2ijLx9ebTMsPdxvdD9A5cQ=" ];
+  };
+}
+```
+
+公开缓存不代表已有对应构建。重建前先用 `nix build --dry-run` 查看是否需要编译。附加内核补丁、配置或存储路径变化仍可能导致本地编译。参见[CI、缓存保留与对应源码](TESTING.zh.md)。
+
 ## 模块默认行为
 
 默认使用 `aarch64-linux`、[板级内核](kernel.nix)和 `qcom/sm8150-xiaomi-nabu.dtb`，启用图形栈及无线监管数据库。initrd 显式请求三份 GPU 固件，默认关闭通用 PC 模块集合。请自行补齐存储或解锁设备所需的驱动。覆盖内核后请重新核对内建的 UFS、显示驱动和设备树。
