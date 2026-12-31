@@ -59,7 +59,7 @@ The [pins](https://docs.cachix.org/pins) `nabu-aarch64-linux-kernel` and `nabu-a
 
 ## Device acceptance
 
-No row below has passed on this branch. Keep a bootable control and independent recovery. Compare one change at a time. On failure stop, revert that change and retest the control.
+No row below has passed in full. See the partial playback result below the table. Keep a bootable control and independent recovery. Compare one change at a time. On failure stop, revert that change and retest the control.
 
 | Area | How to test |
 | --- | --- |
@@ -72,8 +72,19 @@ No row below has passed on this branch. Keep a bootable control and independent 
 
 Record pins, hardware variant, test count, symptoms and rollback outcome. Keep evaluation, build, boot and individual runtime results separate. Redact private paths, identifiers and network details.
 
+### Playback fallback on hardware (2026-12-31)
+
+**Profile enumeration and automatic selection passed; audible playback was not tested.** One nabu on generation 40 used `1ec7388` with only the three playback-fallback UCM files overlaid. Capture timing was unchanged. Neither the profile nor the default device was forced.
+
+- PipeWire 1.6.12 listed `HiFi-Playback` (priority 100) but not duplex `HiFi`. WirePlumber 0.5.21 automatically selected the fallback. The hardware default first appeared at about 2.08 s and remained the same for 25 consecutive samples in the 27 s observation.
+- `alsa_output.platform-sound.HiFi-Playback__Speaker__sink` was a suspended stereo `api.alsa.pcm.sink` on `hw:X5,0`. All mixer snapshots matched the initial state. No new Q6AFE, SLIMBUS TX or amplifier errors were observed.
+- Removing the temporary overlay restored `off` and `auto_null`. Nothing was deployed. No playback or recording stream ran; sound quality, all four speakers and microphone capture remain unverified.
+
 ## Microphone and SLPI
 
+On one device with PipeWire 1.6.12, a failed capture probe removed the entire duplex `HiFi` profile. The offline test checks mappings, not ACP probing or WirePlumber selection.
+
+- **Playback first:** with host approval, verify `HiFi-Playback` remains available when capture fails. Check the active profile and a real speaker sink, not `auto_null`. A saved choice (including `off`) or host policy may override priority. With both profiles available, check that ACP ranks `HiFi` higher. Do not infer audible output from enumeration.
 - **Microphone:** check the card long name `Xiaomi-Pad5-nabu-K82`, MultiMedia1 playback and MultiMedia2 capture before opting in. A host rule disabling UCM or forcing a playback PCM can hide capture. With permission, check both channels, rule out silence and output loopback, and confirm the SLIMBUS TX route closes when the Mic device is disabled. Recheck playback and resume. If either fails, remove the profile and restore the prior host rules.
 - **SLPI:** the importer checks only the ELF32 little-endian prefix, not image completeness, signatures or board compatibility. Do not rename split images. Before any deployment, review the matching Hexagon filesystem, device-specific calibration, registry access and FastRPC/SSC services. Do not copy another device’s calibration. In a separately approved test boot, check for stable SLPI operation without crashes or radio regressions before testing physical sensor changes, resume and idle drain. Revert to the previous boot entry on failure.
 

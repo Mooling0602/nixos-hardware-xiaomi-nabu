@@ -9,13 +9,27 @@ export ALSA_CONFIG_UCM2="$tmp" ALSA_CONFIG_PATH=/dev/null
 printf '%s\n' 'Syntax 4' 'UseCasePath.test { Directory "conf.d/sm8150" File "Xiaomi-Pad5-nabu-K82.conf" }' > "$tmp/ucm.conf"
 cp -r ucm2/conf.d "$tmp/"
 mkdir -p "$tmp/Xiaomi/nabu"
-jq -Rr 'split("${CardId}") | join("Fixture")' ucm2/Xiaomi/nabu/HiFi.conf > "$tmp/Xiaomi/nabu/HiFi.conf"
+for src in ucm2/Xiaomi/nabu/*.conf; do
+  jq -Rr 'split("${CardId}") | join("Fixture")' "$src" > "$tmp/Xiaomi/nabu/${src##*/}"
+done
 alsaucm -n open strict:nabu-offline dump json | jq -e '
-  .Verbs.HiFi.Devices |
-  .Speaker.Values.PlaybackPCM == "hw:Fixture,0" and
-  .Mic.Values.CapturePCM == "hw:Fixture,1" and
-  .Mic.Values.CaptureChannels == "2"
+  .Verbs as $v |
+  $v.HiFi.Devices as $both |
+  $v["HiFi-Playback"].Devices as $play |
+  ($play | keys) == ["Speaker"] and
+  $play.Speaker == $both.Speaker and
+  ($play.Speaker.Values | has("CapturePCM") | not) and
+  $both.Speaker.Values.PlaybackPCM == "hw:Fixture,0" and
+  $both.Speaker.Values.PlaybackChannels == "2" and
+  $both.Mic.Values.CapturePCM == "hw:Fixture,1" and
+  $both.Mic.Values.CaptureChannels == "2"
 ' >/dev/null
+
+# Both verbs share this file. It must never acquire mixer actions.
+if awk '/Sequence|cset|Capture/ { found = 1 } END { exit !found }' ucm2/Xiaomi/nabu/HiFi-Playback.conf; then
+  echo "Playback must not depend on capture or change controls" >&2
+  exit 1
+fi
 
 # The offline dump does not execute cset. Guard the capture-only control set.
 awk -F "'" '
