@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Parse the microphone profile without opening a real card.
+# Exercise the optional packages without opening a real card or using firmware.
 set -euo pipefail
 tmp=$(mktemp -d)
 trap 'rm -rf -- "${tmp:?}"' EXIT
@@ -28,3 +28,19 @@ awk -F "'" '
     for (control in seen) if (seen[control] != 2) exit 1
   }
 ' ucm2/Xiaomi/nabu/HiFi.conf
+
+# The SLPI importer must not include files adjacent to the selected image.
+mkdir "$tmp/private"
+image="$tmp/private/slpi_nb.mbn"
+touch "$image" "$tmp/private/other.bin"
+for invalid in "$tmp/missing" "$tmp/private" "$image" "$tmp/ucm.conf"; do
+  if bash modules/install-slpi.sh "$invalid" "$tmp/bad" 2>/dev/null; then
+    echo "Accepted invalid SLPI input: $invalid" >&2
+    exit 1
+  fi
+done
+test ! -e "$tmp/bad"
+printf '\177ELF\001\001fixture' > "$image"
+bash modules/install-slpi.sh "$image" "$tmp/out"
+cmp "$image" "$tmp/out/lib/firmware/qcom/sm8150/xiaomi/nabu/slpi_nb.mbn"
+test ! -e "$tmp/out/lib/firmware/qcom/sm8150/xiaomi/nabu/other.bin"

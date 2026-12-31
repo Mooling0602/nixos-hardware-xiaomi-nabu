@@ -10,7 +10,7 @@ Run at the checkout root with Bash, `nix-command`, flakes, jq, zstd, nixfmt, She
 bash ci/check.sh
 ```
 
-These check module exports, defaults, requested kernel settings, overrides and [optional services](tests/features.nix). Feature tests use a substitute kernel. [Package tests](tests/optional.sh) parse UCM endpoints with a virtual card, without audio streams or real firmware. The test root is fictional. Do not deploy it.
+These check module exports, defaults, requested kernel settings, overrides and [optional services](tests/features.nix). Feature tests use a substitute kernel. [Package tests](tests/optional.sh) parse UCM endpoints with a virtual card and check SLPI installation with synthetic data, without audio streams or real firmware. The test root is fictional. Do not deploy it.
 
 With a cached [kernel source](kernel.nix) and real firmware packages, the test accepts `{ full = true; firmware = [ … ]; }` instead of `{}` to evaluate the kernel, initrd, system derivations and boot loader DTB path. A first fetch can be large. Full evaluation is not a build.
 
@@ -72,9 +72,10 @@ No row below has passed on this branch. Keep a bootable control and independent 
 
 Record pins, hardware variant, test count, symptoms and rollback outcome. Keep evaluation, build, boot and individual runtime results separate. Redact private paths, identifiers and network details.
 
-## Microphone
+## Microphone and SLPI
 
 - **Microphone:** check the card long name `Xiaomi-Pad5-nabu-K82`, MultiMedia1 playback and MultiMedia2 capture before opting in. A host rule disabling UCM or forcing a playback PCM can hide capture. With permission, check both channels, rule out silence and output loopback, and confirm the SLIMBUS TX route closes when the Mic device is disabled. Recheck playback and resume. If either fails, remove the profile and restore the prior host rules.
+- **SLPI:** the importer checks only the ELF32 little-endian prefix, not image completeness, signatures or board compatibility. Do not rename split images. Before any deployment, review the matching Hexagon filesystem, device-specific calibration, registry access and FastRPC/SSC services. Do not copy another device’s calibration. In a separately approved test boot, check for stable SLPI operation without crashes or radio regressions before testing physical sensor changes, resume and idle drain. Revert to the previous boot entry on failure.
 
 ## Check the UPower battery state
 

@@ -64,11 +64,12 @@ All options below are under `hardware.xiaomi-nabu`. Enable one at a time.
 | `wifiShutdown.enable` | `false` | Try removing modular `ath10k_snoc` at shutdown if warm reboots hang. Busy modules may not unload. |
 | `audio.ucmPackage` | `null` | Merge reviewed UCM2 profiles with standard ALSA profiles for host-enabled PipeWire and WirePlumber. No routes are active by default. |
 
-### Experimental microphone package
+### Experimental microphone and SLPI packages
 
 - **Microphone:** set `hardware.xiaomi-nabu.audio.ucmPackage = pkgs.callPackage ./xiaomi-nabu/ucm.nix { };` to test the [board profile](ucm.nix). It describes speaker playback and routes the internal microphone pair. It does not initialize the amplifiers. The host must allow UCM and keep a single proven playback setup.
+- **Sensors:** [slpi-firmware.nix](slpi-firmware.nix) packages one private, uncompressed nabu image with `pkgs.callPackage ./xiaomi-nabu/slpi-firmware.nix { image = ./private/slpi_nb.mbn; }`. This example only produces a package. **Do not add it to `hardware.firmware` yet:** the kernel can start SLPI automatically, even without `remoteproc.enable`. The sensor registry and userspace are not included.
 
-The profile has not passed device acceptance. Review [test prerequisites](TESTING.md#microphone) and [provenance](THIRD_PARTY.md#microphone) first.
+Neither feature has passed device acceptance. Review [test prerequisites](TESTING.md#microphone-and-slpi) and [provenance](THIRD_PARTY.md#microphone-and-slpi) first.
 
 See [validation and rollback](TESTING.md) before deployment. The separate `6.17` branch is a comparison profile, not a dependency.
 

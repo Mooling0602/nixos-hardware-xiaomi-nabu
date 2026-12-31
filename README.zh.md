@@ -64,11 +64,12 @@ a630_sqe.fw     a640_gmu.bin     a640_zap.mbn     novatek_nt36523_fw.bin
 | `wifiShutdown.enable` | `false` | 热重启卡死时，可尝试在关机阶段卸载 `ath10k_snoc`。驱动须为模块，正在使用时可能无法卸载。 |
 | `audio.ucmPackage` | `null` | 将经审核的 UCM2 配置与标准 ALSA 配置合并，供主机启用的 PipeWire 和 WirePlumber 使用。默认不启用任何路由。 |
 
-### 实验性麦克风软件包
+### 实验性麦克风和 SLPI 软件包
 
 - **麦克风**：设置 `hardware.xiaomi-nabu.audio.ucmPackage = pkgs.callPackage ./xiaomi-nabu/ucm.nix { };` 可测试[板级配置](ucm.nix)。它声明扬声器播放设备并管理双麦克风录音路由，不初始化功放。主机须允许 UCM，并只保留一套已验证的播放配置。
+- **传感器**：[slpi-firmware.nix](slpi-firmware.nix) 通过 `pkgs.callPackage ./xiaomi-nabu/slpi-firmware.nix { image = ./private/slpi_nb.mbn; }` 打包单个私有、未压缩的 nabu 镜像。示例仅生成软件包。**暂不要加入 `hardware.firmware`**：即使未设置 `remoteproc.enable`，内核也可能自动启动 SLPI。此包不包含传感器注册数据和用户空间服务。
 
-录音配置尚未通过真机验收。请先阅读[测试前提](TESTING.zh.md#麦克风)与[来源说明](THIRD_PARTY.zh.md#麦克风)。
+两项功能均未通过真机验收。请先阅读[测试前提](TESTING.zh.md#麦克风和-slpi)与[来源说明](THIRD_PARTY.zh.md#麦克风和-slpi)。
 
 部署前请阅读[验证与回退](TESTING.zh.md)。独立的 `6.17` 分支仅用于对照，不是本分支的依赖。
 

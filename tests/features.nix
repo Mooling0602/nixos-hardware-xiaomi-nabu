@@ -49,6 +49,7 @@ let
     )).config;
   check = lib.findFirst (p: (p.name or "") == "nabu-check-firmware") null config.system.checks;
   fixture = pkgs.callPackage ../firmware.nix { src = pkgs.emptyDirectory; };
+  slpi = pkgs.callPackage ../slpi-firmware.nix { image = pkgs.emptyFile; };
 in
 assert config.boot.kernelPackages.kernel.outPath == pkgs.linuxPackages.kernel.outPath;
 assert config.hardware.deviceTree.name == "override.dtb" && initrd.includeDefaultModules;
@@ -74,6 +75,10 @@ assert systemWide.services.wireplumber.environment.ALSA_CONFIG_UCM2 == path;
 assert !(systemWide.user.services.wireplumber.environment ? ALSA_CONFIG_UCM2);
 assert lib.any (a: !a.assertion && lib.hasInfix "nabu UCM" a.message) invalid.assertions;
 assert lib.hasInfix "wlanmdsp.mbn" check.buildCommand;
+assert !lib.hasInfix "slpi" check.buildCommand;
+assert !lib.hasInfix "slpi" fixture.buildCommand;
+assert slpi.preferLocalBuild && !slpi.allowSubstitutes;
+assert lib.hasSuffix ".drv" slpi.drvPath;
 assert lib.hasInfix "novatek_nt36523_fw.bin" fixture.buildCommand;
 assert lib.all (unit: lib.hasSuffix ".drv" config.systemd.units.${unit}.unit.drvPath) [
   "rmtfs.service"
