@@ -82,6 +82,8 @@ let
         MODULE_UNLOAD = yes;
         ATH10K = module;
         ATH10K_SNOC = module;
+        # iwd needs HMAC(MD5) via AF_ALG, not just the MD5 library.
+        CRYPTO_MD5 = yes;
         BT = module;
         BT_HCIUART = module;
         BT_HCIUART_QCA = yes;

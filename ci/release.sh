@@ -29,6 +29,7 @@ audit() {
   awk -F= '/^CONFIG_(EXTRA_FIRMWARE|INITRAMFS_SOURCE)=/ && $2 != "\"\"" { exit 1 }' \
     "$source/.config" || die "embedded firmware or initramfs"
   grep -Fxq CONFIG_ARM64=y "$source/.config" || die "not an arm64 kernel"
+  grep -Fxq CONFIG_CRYPTO_MD5=y "$source/.config" || die "iwd requires CONFIG_CRYPTO_MD5=y"
   local tree="$modules/lib/modules/$release"
   local -a files
   shopt -s globstar nullglob

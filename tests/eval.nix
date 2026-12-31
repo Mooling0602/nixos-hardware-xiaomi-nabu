@@ -58,6 +58,7 @@ assert builtins.all (name: settings.${name}.tristate == "y") [
   "DRM_MSM"
   "DRM_PANEL_NOVATEK_NT36523"
   "BACKLIGHT_KTZ8866"
+  "CRYPTO_MD5"
 ];
 assert settings.TOUCHSCREEN_NT36523_SPI.tristate == "m";
 assert settings.EXT2_FS.tristate == "m";
