@@ -2,7 +2,7 @@
 
 [简体中文](README.zh.md) · [Validation guide](TESTING.md)
 
-**Experimental Linux 7.3.11 profile for Xiaomi Pad 5 only** (`xiaomi,nabu`, `qcom,sm8150`). Not for Pad 5 Pro. This module extends your NixOS host. It is not an image or an installer. Offline configuration checks passed. The new kernel has not been built or booted. Keep an independent recovery path and the known working 6.17 boot entry.
+**Experimental Linux 7.3.11 profile for Xiaomi Pad 5 only** (`xiaomi,nabu`, `qcom,sm8150`). Not for Pad 5 Pro. This module extends your NixOS host. It is not an image or an installer. Keep an independent recovery path and a known working boot entry.
 
 ## Add the module
 
@@ -24,10 +24,10 @@ For flakes, use `nabu.nixosModules.xiaomi-pad-5` from your pinned input instead 
 [The local recipe](firmware.nix) expects a flat directory of uncompressed files. Required:
 
 ```text
-a630_sqe.fw     a640_gmu.bin     a640_zap.mbn     novatek_nt36523_fw.bin
+a630_sqe.fw     a640_gmu.bin     a640_zap.mbn     novatek_nt36523_fw.bin     adsp.mbn
 ```
 
-For remote processors, also supply `adsp.mbn`, `cdsp.mbn`, `modem.mbn` and `wlanmdsp.mbn`. The recipe can also install `modemuw.jsn`, `venus.mbn` and `cs35l41-dsp1-spk-prot.wmfw`. It does not supply speaker calibration. Keep generic WCN3990 firmware available. The [build check](modules/firmware.nix) rejects missing or empty required files in the merged firmware tree (raw or `.zst`). It does not verify compatibility or redistribution rights.
+For the optional remote processor services, also supply `cdsp.mbn`, `modem.mbn` and `wlanmdsp.mbn`. The recipe can also install `modemuw.jsn`, `venus.mbn` and `cs35l41-dsp1-spk-prot.wmfw`. It does not supply speaker calibration. Keep generic WCN3990 firmware available. The [build check](modules/firmware.nix) rejects missing or empty required files in the merged firmware tree (raw or `.zst`). It does not verify compatibility or redistribution rights.
 
 ## Optional prebuilt kernel
 
@@ -51,25 +51,35 @@ A public cache is not proof of a published build. Check availability with `nix b
 
 The defaults select `aarch64-linux`, the [board kernel](kernel.nix), `qcom/sm8150-xiaomi-nabu.dtb`, graphics and the wireless regulatory database. The initrd explicitly requests three GPU firmware files. The generic PC module set is off by default. Add any drivers needed for your own storage or unlock devices. If you override the kernel, recheck built-in UFS, display drivers and the DTB.
 
-Configure your root filesystem and boot loader separately. With systemd-boot, check `boot.loader.systemd-boot.installDeviceTree`. No network manager, Bluetooth policy, desktop, audio server or power-key behavior is selected.
+Configure your root filesystem and boot loader separately. With systemd-boot, check `boot.loader.systemd-boot.installDeviceTree`. No network manager, Bluetooth policy, desktop or power-key behavior is selected.
 
-## Optional features
+## Built-in audio
 
-All options below are under `hardware.xiaomi-nabu`. Enable one at a time.
+A normal import enables PipeWire, WirePlumber, ALSA and PulseAudio compatibility, and the [board UCM profiles](ucm.nix). No audio option or mixer script is needed. Supply `adsp.mbn` with the other firmware. The build checks for this file but cannot verify amplifier protection or calibration.
+
+`HiFi` provides speakers and stereo capture. `HiFi-Playback` keeps playback available if capture probing fails. Both profiles connect the speaker path before probing and disconnect it on profile exit. They set a soft ramp, not amplifier gain. Initial software levels apply only to the built-in card; saved levels take precedence.
+
+- **Existing systems:** if the host already manages speaker routing, keep the explicit `audio.ucmPackage = pkgs.callPackage ./xiaomi-nabu/ucm.nix { };` under `hardware.xiaomi-nabu`. To migrate, remove that override and the old speaker script together. Remove rules that bypass UCM. Never run two mixers for the same path.
+- **Opt out:** set `hardware.xiaomi-nabu.audio.ucmPackage = null;` to leave the audio stack to the host. An explicit PulseAudio server or disabled PipeWire audio or WirePlumber also prevents board integration.
+
+Speaker playback and stereo recording were verified with host-managed speaker routing. The new default route still needs a [clean installation test](TESTING.md#host-integration-checks).
+
+## Board options
+
+All options below are under `hardware.xiaomi-nabu`.
 
 | Option | Default | Purpose |
 | --- | --- | --- |
 | `earlyTouch.enable` | `false` | Include SPI, Novatek touch and firmware in the initrd. This does not provide an unlock UI. |
 | `remoteproc.enable` | `false` | Run `tqftpserv` and start `rmtfs` when the Qualcomm memory device is available. Do not duplicate existing services. |
 | `wifiShutdown.enable` | `false` | Try removing modular `ath10k_snoc` at shutdown if warm reboots hang. Busy modules may not unload. |
-| `audio.ucmPackage` | `null` | Merge reviewed UCM2 profiles with standard ALSA profiles for host-enabled PipeWire and WirePlumber. No routes are active by default. |
+| `audio.ucmPackage` | [Board UCM](ucm.nix) | Replace the audio profiles or set `null` to opt out of the audio defaults. |
 
-### Optional audio and experimental SLPI packages
+### Experimental SLPI package
 
-- **Microphone:** set `hardware.xiaomi-nabu.audio.ucmPackage = pkgs.callPackage ./xiaomi-nabu/ucm.nix { };` to test the [board profile](ucm.nix). `HiFi` pairs playback with capture. `HiFi-Playback` exposes the same speakers without a capture dependency. It does not initialize the amplifiers. The host must allow UCM and keep a single proven playback setup.
 - **Sensors:** [slpi-firmware.nix](slpi-firmware.nix) packages one private, uncompressed nabu image with `pkgs.callPackage ./xiaomi-nabu/slpi-firmware.nix { image = ./private/slpi_nb.mbn; }`. This example only produces a package. **Do not add it to `hardware.firmware` yet:** the kernel can start SLPI automatically, even without `remoteproc.enable`. The sensor registry and userspace are not included.
 
-On generation 41, the user confirmed speaker playback, microphone recording and DSH voice input after reboot. See [device results](TESTING.md#microphone-and-slpi), [host integration checks](TESTING.md#host-integration-checks) and [provenance](THIRD_PARTY.md#microphone-and-slpi). SLPI remains unverified.
+SLPI remains unverified. See [validation](TESTING.md#slpi) and [provenance](THIRD_PARTY.md#microphone-and-slpi).
 
 See [validation and rollback](TESTING.md) before deployment. The separate `6.17` branch is a comparison profile, not a dependency.
 

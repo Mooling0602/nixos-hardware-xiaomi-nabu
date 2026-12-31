@@ -13,7 +13,7 @@
 
 ## 麦克风和 SLPI
 
-可选配置依据 [map220v 在 nabu-pkgs 中记录的麦克风映射](https://github.com/Kumar-Jy/nabu-pkgs/blob/7038e805ef3a6582645d2c04d9dff2175eccad84/packages/alsa-ucm-conf-xiaomi-nabu/HiFi.conf)和本机核实的控件编写。不附带该软件包、其扬声器参数或会话策略。
+板级配置依据 [map220v 在 nabu-pkgs 中记录的麦克风映射](https://github.com/Kumar-Jy/nabu-pkgs/blob/7038e805ef3a6582645d2c04d9dff2175eccad84/packages/alsa-ucm-conf-xiaomi-nabu/HiFi.conf)和在 nabu 上核实的控件编写。不附带该软件包、其扬声器参数或会话策略。
 [固件源目录](https://gitlab.nura.eco/panpanpanpan/nabu-firmware/-/tree/d15fc36a670ef186ca32cdbc3e940ab18bcc2505)列有 SLPI 镜像和 Hexagon 文件，尚未确认再分发授权。仅使用合法取得、适用于本板的完整镜像。不要将镜像、派生输入和输出发送到远程构建机或公共缓存。
 
 ## 固件核查：仅适用于 6.17 对照版本

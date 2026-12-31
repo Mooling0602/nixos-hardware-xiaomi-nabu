@@ -13,7 +13,7 @@ Before distributing kernel binaries, including through a public cache, comply wi
 
 ## Microphone and SLPI
 
-The optional profile uses the microphone mapping documented by [map220v in nabu-pkgs](https://github.com/Kumar-Jy/nabu-pkgs/blob/7038e805ef3a6582645d2c04d9dff2175eccad84/packages/alsa-ucm-conf-xiaomi-nabu/HiFi.conf) and controls observed on nabu. It does not ship that package, its speaker settings or its session policies.
+The board profile uses the microphone mapping documented by [map220v in nabu-pkgs](https://github.com/Kumar-Jy/nabu-pkgs/blob/7038e805ef3a6582645d2c04d9dff2175eccad84/packages/alsa-ucm-conf-xiaomi-nabu/HiFi.conf) and controls observed on nabu. It does not ship that package, its speaker settings or its session policies.
 The [firmware source tree](https://gitlab.nura.eco/panpanpanpan/nabu-firmware/-/tree/d15fc36a670ef186ca32cdbc3e940ab18bcc2505) lists an SLPI image and Hexagon files. No redistribution grant was established. Use only a legally obtained, complete image for this board. Keep the image, derivation inputs and outputs off remote builders and public caches.
 
 ## Firmware evidence: 6.17 reference only

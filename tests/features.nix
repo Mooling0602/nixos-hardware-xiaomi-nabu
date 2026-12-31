@@ -40,13 +40,22 @@ let
   path = userEnv.pipewire.environment.ALSA_CONFIG_UCM2;
   systemWide =
     (active.extendModules { modules = [ { services.pipewire.systemWide = true; } ]; }).config.systemd;
-  invalid =
-    (eval (
-      { pkgs, ... }: {
-        services.pipewire.enable = false;
-        hardware.xiaomi-nabu.audio.ucmPackage = pkgs.emptyDirectory;
-      }
-    )).config;
+  disabled =
+    extra:
+    let
+      c = (eval extra).config;
+    in
+    !(c.systemd.user.services ? pipewire.environment.ALSA_CONFIG_UCM2)
+    && !(c.systemd.user.services ? wireplumber.environment.ALSA_CONFIG_UCM2)
+    && !(c.services.pipewire.wireplumber.extraConfig ? "40-nabu")
+    && !c.services.pipewire.alsa.enable
+    && !c.services.pipewire.pulse.enable;
+  optOut = {
+    hardware.xiaomi-nabu.audio.ucmPackage = null;
+  };
+  pulse = {
+    services.pulseaudio.enable = true;
+  };
   check = lib.findFirst (p: (p.name or "") == "nabu-check-firmware") null config.system.checks;
   fixture = pkgs.callPackage ../firmware.nix { src = pkgs.emptyDirectory; };
   slpi = pkgs.callPackage ../slpi-firmware.nix { image = pkgs.emptyFile; };
@@ -73,7 +82,12 @@ assert
   lib.hasSuffix "/share/alsa/ucm2" path && path == userEnv.wireplumber.environment.ALSA_CONFIG_UCM2;
 assert systemWide.services.wireplumber.environment.ALSA_CONFIG_UCM2 == path;
 assert !(systemWide.user.services.wireplumber.environment ? ALSA_CONFIG_UCM2);
-assert lib.any (a: !a.assertion && lib.hasInfix "nabu UCM" a.message) invalid.assertions;
+assert !(config.services.pipewire.wireplumber.extraConfig ? "40-nabu");
+assert disabled optOut && !(eval optOut).config.services.pipewire.enable;
+assert disabled pulse && !(eval pulse).config.services.pipewire.enable;
+assert disabled { services.pipewire.enable = false; };
+assert disabled { services.pipewire.audio.enable = false; };
+assert disabled { services.pipewire.wireplumber.enable = false; };
 assert lib.hasInfix "wlanmdsp.mbn" check.buildCommand;
 assert !lib.hasInfix "slpi" check.buildCommand;
 assert !lib.hasInfix "slpi" fixture.buildCommand;

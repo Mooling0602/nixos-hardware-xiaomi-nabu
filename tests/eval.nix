@@ -29,6 +29,9 @@ let
   inherit (config.boot.kernelPackages) kernel;
   inherit (config.hardware) deviceTree;
   inherit (config.boot.initrd) extraFirmwarePaths;
+  pw = config.services.pipewire;
+  audioEnv = config.systemd.user.services;
+  rule = builtins.head pw.wireplumber.extraConfig."40-nabu"."monitor.alsa.rules";
   settings = kernel.configfile.structuredConfig;
 in
 assert system.pkgs.stdenv.hostPlatform.system == "aarch64-linux";
@@ -43,7 +46,21 @@ assert !config.boot.initrd.includeDefaultModules;
 assert config.hardware.graphics.enable && config.hardware.wirelessRegulatoryDatabase;
 assert !(config.systemd.services ? rmtfs || config.systemd.services ? tqftpserv);
 assert !(config.systemd.services ? nabu-wifi-shutdown);
-assert config.hardware.xiaomi-nabu.audio.ucmPackage == null;
+assert
+  config.hardware.xiaomi-nabu.audio.ucmPackage
+  == system.pkgs.callPackage ../ucm.nix { manageSpeaker = true; };
+assert pw.enable && pw.wireplumber.enable && pw.audio.enable && pw.alsa.enable && pw.pulse.enable;
+assert builtins.any (
+  c:
+  (c.name or "") == "nabu-check-audio-firmware"
+  && system.pkgs.lib.hasInfix "nabu/adsp.mbn" c.buildCommand
+) config.system.checks;
+assert
+  audioEnv.pipewire.environment.ALSA_CONFIG_UCM2 == audioEnv.wireplumber.environment.ALSA_CONFIG_UCM2;
+assert !(config.systemd.services.pipewire.environment ? ALSA_CONFIG_UCM2);
+assert rule.matches == [ { "device.name" = "alsa_card.platform-sound"; } ];
+assert rule.actions.update-props."device.routes.default-source-volume" == 1.0;
+assert rule.actions.update-props."device.routes.default-sink-volume" == 0.015625;
 assert !(builtins.elem "novatek/novatek_nt36523_fw.bin" extraFirmwarePaths);
 assert !(builtins.elem "nt36523_ts" config.boot.initrd.availableKernelModules);
 assert builtins.all (name: builtins.elem name extraFirmwarePaths) [

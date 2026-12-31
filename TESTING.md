@@ -59,7 +59,7 @@ The [pins](https://docs.cachix.org/pins) `nabu-aarch64-linux-kernel` and `nabu-a
 
 ## Device acceptance
 
-The table covers full acceptance. Generation 41 audio passed daily use; see the results and remaining checks below. Keep a bootable control and independent recovery. Compare one change at a time. On failure stop, revert that change and retest the control.
+Keep a bootable control and independent recovery. Compare one change at a time. On failure stop, revert that change and retest the control.
 
 | Area | How to test |
 | --- | --- |
@@ -70,42 +70,36 @@ The table covers full acceptance. Generation 41 audio passed daily use; see the 
 | Power and time | Compare unplugged and plugged readings, battery trends and temperature, not just the icon. Stop on overheating. Check the clock before network sync, suspend drain, power key, cover wake and Wi-Fi after repeated resume. |
 | Other devices | Test USB host and power roles, keyboard, sensors, cameras and hardware codecs individually. A device node is not proof of function. |
 
-Record pins, hardware variant, test count, symptoms and rollback outcome. Keep evaluation, build, boot and individual runtime results separate. Redact private paths, identifiers and network details.
-
-### Playback fallback on hardware (2026-12-31)
-
-**Profile enumeration and automatic selection passed; audible playback was not tested.** One nabu on generation 40 used `1ec7388` with only the three playback-fallback UCM files overlaid. Capture timing was unchanged. Neither the profile nor the default device was forced.
-
-- PipeWire 1.6.12 listed `HiFi-Playback` (priority 100) but not duplex `HiFi`. WirePlumber 0.5.21 automatically selected the fallback. The hardware default first appeared at about 2.08 s and remained the same for 25 consecutive samples in the 27 s observation.
-- `alsa_output.platform-sound.HiFi-Playback__Speaker__sink` was a suspended stereo `api.alsa.pcm.sink` on `hw:X5,0`. All mixer snapshots matched the initial state. No new Q6AFE, SLIMBUS TX or amplifier errors were observed.
-- Removing the temporary overlay restored `off` and `auto_null`. Nothing was deployed. No playback or recording stream ran in this fallback test.
+Record the software versions, hardware variant, test conditions, expected behavior and observed results. Distinguish evaluation, build, boot and runtime tests. Omit local deployment numbers, private paths, identifiers and network details.
 
 ## Microphone and SLPI
 
-### Generation 41: P2 daily use (2027-01-01)
+### Audio support and test conditions
 
-**Passed on one nabu running the deployed [`7eb57aa`](https://github.com/Mooling0602/nixos-hardware-xiaomi-nabu/commit/7eb57aa98beb52be928726626e468ac7265bab59).** After reboot, the desktop automatically selected duplex `HiFi` and Noctalia recognized the audio devices. The user confirmed built-in speaker playback, microphone recording and DSH voice input.
-
-- **Levels:** separate per-card WirePlumber defaults took effect on the host: 25% speaker output and 100% microphone input. These are software defaults, not UCM gain settings or a speaker safety limit.
-- **After use:** all six PCMs were closed. Of 1,467 controls, only the TX5/6 high-pass cutoffs differed from baseline (4 Hz → 150 Hz). One more TX5 underflow (`value 6`) was logged. No AFE `-114` appeared and the user noticed no malfunction.
-- **Follow-up:** keep the current routes. Track both driver observations, suspend/resume, idle power and long-term stability. Daily use does not verify each of the four speakers or identify the physical microphones.
-
-### Generation 40: temporary duplex tests (2026-12-31 to 2027-01-01)
-
-**Stereo capture and external sound pickup passed on one nabu.** The host temporarily overlaid the candidate on generation 40 (`7.3.11-krjy`, PipeWire 1.6.12, WirePlumber 0.5.21). The host removed the overlay after testing. This was not a deployment or a cold-boot test.
-
-Offline tests check mappings and control order without executing mixer commands. A separate null-PCM simulation retained playback when the input was missing; only hardware tests exercised ACP and desktop selection.
-
-- **Probe:** [ACP probes before enabling Mic](https://github.com/PipeWire/pipewire/blob/1.6.12/spa/plugins/alsa/acp/alsa-ucm.c#L2559-L2642). Without the backend, MultiMedia2 open returned `EINVAL`. With the backend alone, all ten `PREPARE` attempts returned `EALREADY`. Selecting DEC5/6, then AIF1 TX5/6, then `SLIMBUS_0_TX` passed both direct and ACP preparation. This does not isolate a single cause. Mic still owns the analog paths and ADC levels.
-- **Desktop:** WirePlumber automatically selected `HiFi` (priority 8200) with stereo `hw:X5,0` output and `hw:X5,1` input. `HiFi-Playback` (100) remained available. A short tone reached the playback PCM; audibility and all four speakers were not verified.
-- **Capture:** the hardware ran at 48 kHz, stereo S24_LE. Both frame-limited runs delivered their full counts. At 15% software input, all 240,000 frames (5 s) were below −100 dBFS at the client. At unity, the 384,000-frame run (8 s) showed **+20.08 / +21.72 dB** FL/FR RMS during the clap prompt (3.5–7 s) relative to quiet (0.5–3 s), with the speakers muted and suspended. Compare windows within this run, not levels across runs. Neither physical mic placement, independence nor speech quality follows from the two logical channels.
+Built-in speaker playback and stereo microphone capture were verified on Xiaomi Pad 5 (`xiaomi,nabu`) after reboot with [the board UCM profile at `7eb57aa`](https://github.com/Mooling0602/nixos-hardware-xiaomi-nabu/commit/7eb57aa98beb52be928726626e468ac7265bab59), kernel `7.3.11-krjy`, PipeWire 1.6.12 and WirePlumber 0.5.21. These are tested versions, not minimum requirements. That test used host-managed speaker routing. It does not establish audible playback with the new defaults.
 
 ### Host integration checks
 
-1. **Check input and output separately.** In [WirePlumber 0.5.21](https://gitlab.freedesktop.org/pipewire/wireplumber/-/blob/0.5.21/src/scripts/device/apply-routes.lua#L55-65), restored `channelVolumes` take precedence. Otherwise input uses the device’s `device.routes.default-source-volume`, then its `device.routes.default-sink-volume`, then the global source default (normally `1.0`). A device speaker limit can therefore affect input. The temporary 15% setting (`0.003375`, −49.43 dB) is not an ADC measurement. Compare clean and restored route state; check the actual source level and mute. If needed, set only the card’s input default to `1.0` on the host. Preserve user choices and speaker limits; do not raise ADC gain or compensate one channel.
-2. **Release routes explicitly.** Without recording, `HiFi` → `off` and `HiFi` → `HiFi-Playback` each restored all 1,467 controls. Stopping WirePlumber directly left 11 controls active at the first check. Mute or suspension does not disconnect Mic. Switch to `off` before stopping services; verify PCMs and controls, not stale route names. AIF2/3 TX5/6 mirror shared state; do not write them.
-3. **Compare HPF settings after capture.** Both generation 40 runs released all 11 route controls on `off`, but TX5/6 high-pass cutoffs stayed at 150 Hz instead of 4 Hz. The [codec](https://github.com/Kumar-Jy/linux/blob/578ad5fa057514e2f464c365b524a9489f522624/sound/soc/codecs/wcd934x.c#L5032-L5084) sets 150 Hz on power-up and reads the current value at power-down, not the old one. Only the test harness restored the prior values. Snapshot by control name before testing. For rollback, verify the card, closed PCMs and inactive routes before restoring only changed cutoffs to their recorded values. Recheck the full snapshot. Do not force 4 Hz in UCM.
-4. **Watch shutdown.** One TX5 [interrupt](https://github.com/Kumar-Jy/linux/blob/578ad5fa057514e2f464c365b524a9489f522624/sound/soc/codecs/wcd934x.c#L2277-L2310) about 151 ms after the 5 s client stopped reported `0x6` (underflow and port closed). No corresponding userspace XRUN was seen. It did not recur in the 8 s test but appeared again on generation 41. Compare natural and forced stops, timestamp PCM closure, mute and profile changes, and check frame counts and XRUNs. Stop on in-stream errors, repeated warnings or failed cleanup. Retest idle power, repeated switches, cold boot and resume. Revert to the known playback configuration on regression.
+For a clean test, import the module with the required firmware and no UCM override, preset mixer state or separate speaker service. Cold boot and use a test account with no saved routes. Before playback, verify that the audio DSP is running and all four amplifiers are present, protected and calibrated. Otherwise do not play audio.
+
+Use `wpctl status` to identify the card, hardware sink and microphone source. Use `pactl list cards` if the PulseAudio compatibility service is available. Check the active profile separately from the list of supported profiles. Saved choices can override automatic selection.
+
+| Check | Expected result |
+| --- | --- |
+| Duplex audio | With no conflicting policy or saved profile, `HiFi` is selected after reboot. Both a speaker sink and a microphone source are present. A monitor of the output does not count as a microphone. |
+| Playback | After checking amplifier protection and calibration, start muted and briefly play a quiet signal at low volume. Confirm audible sound without distortion. A running PCM alone is insufficient. |
+| Capture | Mute the speakers. Record two channels at 48 kHz using the microphone source. Compare a quiet interval with a nearby sound in the same recording. Both channels should respond. This does not establish physical microphone placement or independence. |
+| Playback fallback | Select `HiFi-Playback`. The hardware sink should remain available without a microphone source. If capture probing fails, check that this profile is still available and the only output is not `auto_null`. |
+| Release | Stop clients and switch from `HiFi` to `off` or `HiFi-Playback` before stopping WirePlumber. Compare capture controls and PCM state with the idle baseline. Muting, suspending a node or stopping the service alone may leave routes active. |
+
+### Troubleshooting and remaining checks
+
+- **Missing duplex profile:** [ACP probes before enabling Mic](https://github.com/PipeWire/pipewire/blob/1.6.12/spa/plugins/alsa/acp/alsa-ucm.c#L2559-L2642). The [profile](ucm2/Xiaomi/nabu/HiFi.conf) selects DEC5/6, then AIF1 TX5/6, then `SLIMBUS_0_TX`. Connecting only the backend can allow PCM open but fail `PREPARE` with `EALREADY` (`-114`). Offline checks verify the mapping and order, not hardware operation.
+- **Quiet input:** check mute, restored route levels and per-card defaults. [WirePlumber 0.5.21](https://gitlab.freedesktop.org/pipewire/wireplumber/-/blob/0.5.21/src/scripts/device/apply-routes.lua#L55-65) can use the card’s `device.routes.default-sink-volume` for input when neither `channelVolumes` nor `device.routes.default-source-volume` is set. Configure input and output independently on the host rather than raising ADC gain.
+- **High-pass filter:** TX5/6 cutoffs may remain at 150 Hz after capture. The [codec driver](https://github.com/Kumar-Jy/linux/blob/578ad5fa057514e2f464c365b524a9489f522624/sound/soc/codecs/wcd934x.c#L5032-L5084) sets this value on power-up without saving the previous setting. Compare against the actual baseline, not a fixed reset value.
+- **TX5 underflow:** [status `0x6`](https://github.com/Kumar-Jy/linux/blob/578ad5fa057514e2f464c365b524a9489f522624/sound/soc/codecs/wcd934x.c#L2277-L2310) indicates both underflow and port closure. Check timing against stream shutdown, frame counts and XRUNs before attributing sample loss. Stop testing on in-stream errors or repeated warnings.
+
+Individual speaker operation, suspend/resume, idle power and long-term stability still need separate checks.
 
 ### SLPI
 
