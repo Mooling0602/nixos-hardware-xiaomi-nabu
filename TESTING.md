@@ -59,7 +59,7 @@ The [pins](https://docs.cachix.org/pins) `nabu-aarch64-linux-kernel` and `nabu-a
 
 ## Device acceptance
 
-No row below has passed in full. See the playback and duplex results below. Keep a bootable control and independent recovery. Compare one change at a time. On failure stop, revert that change and retest the control.
+The table covers full acceptance. Generation 41 audio passed daily use; see the results and remaining checks below. Keep a bootable control and independent recovery. Compare one change at a time. On failure stop, revert that change and retest the control.
 
 | Area | How to test |
 | --- | --- |
@@ -82,7 +82,15 @@ Record pins, hardware variant, test count, symptoms and rollback outcome. Keep e
 
 ## Microphone and SLPI
 
-### Duplex audio on hardware (2026-12-31 to 2027-01-01)
+### Generation 41: P2 daily use (2027-01-01)
+
+**Passed on one nabu running the deployed [`7eb57aa`](https://github.com/Mooling0602/nixos-hardware-xiaomi-nabu/commit/7eb57aa98beb52be928726626e468ac7265bab59).** After reboot, the desktop automatically selected duplex `HiFi` and Noctalia recognized the audio devices. The user confirmed built-in speaker playback, microphone recording and DSH voice input.
+
+- **Levels:** separate per-card WirePlumber defaults took effect on the host: 25% speaker output and 100% microphone input. These are software defaults, not UCM gain settings or a speaker safety limit.
+- **After use:** all six PCMs were closed. Of 1,467 controls, only the TX5/6 high-pass cutoffs differed from baseline (4 Hz → 150 Hz). One more TX5 underflow (`value 6`) was logged. No AFE `-114` appeared and the user noticed no malfunction.
+- **Follow-up:** keep the current routes. Track both driver observations, suspend/resume, idle power and long-term stability. Daily use does not verify each of the four speakers or identify the physical microphones.
+
+### Generation 40: temporary duplex tests (2026-12-31 to 2027-01-01)
 
 **Stereo capture and external sound pickup passed on one nabu.** The host temporarily overlaid the candidate on generation 40 (`7.3.11-krjy`, PipeWire 1.6.12, WirePlumber 0.5.21). The host removed the overlay after testing. This was not a deployment or a cold-boot test.
 
@@ -96,8 +104,8 @@ Offline tests check mappings and control order without executing mixer commands.
 
 1. **Check input and output separately.** In [WirePlumber 0.5.21](https://gitlab.freedesktop.org/pipewire/wireplumber/-/blob/0.5.21/src/scripts/device/apply-routes.lua#L55-65), restored `channelVolumes` take precedence. Otherwise input uses the device’s `device.routes.default-source-volume`, then its `device.routes.default-sink-volume`, then the global source default (normally `1.0`). A device speaker limit can therefore affect input. The temporary 15% setting (`0.003375`, −49.43 dB) is not an ADC measurement. Compare clean and restored route state; check the actual source level and mute. If needed, set only the card’s input default to `1.0` on the host. Preserve user choices and speaker limits; do not raise ADC gain or compensate one channel.
 2. **Release routes explicitly.** Without recording, `HiFi` → `off` and `HiFi` → `HiFi-Playback` each restored all 1,467 controls. Stopping WirePlumber directly left 11 controls active at the first check. Mute or suspension does not disconnect Mic. Switch to `off` before stopping services; verify PCMs and controls, not stale route names. AIF2/3 TX5/6 mirror shared state; do not write them.
-3. **Compare HPF settings after capture.** Both runs released all 11 route controls on `off`, but TX5/6 high-pass cutoffs stayed at 150 Hz instead of 4 Hz. The [codec](https://github.com/Kumar-Jy/linux/blob/578ad5fa057514e2f464c365b524a9489f522624/sound/soc/codecs/wcd934x.c#L5032-L5084) sets 150 Hz on power-up and reads the current value at power-down, not the old one. Only the test harness restored the prior values. Snapshot by control name before testing. For rollback, verify the card, closed PCMs and inactive routes before restoring only changed cutoffs to their recorded values. Recheck the full snapshot. Do not force 4 Hz in UCM.
-4. **Watch shutdown.** One TX5 [interrupt](https://github.com/Kumar-Jy/linux/blob/578ad5fa057514e2f464c365b524a9489f522624/sound/soc/codecs/wcd934x.c#L2277-L2310) about 151 ms after the 5 s client stopped reported `0x6` (underflow and port closed). No corresponding userspace XRUN was seen. It did not recur in the 8 s test; this is not a fix. Compare natural and forced stops, timestamp PCM closure, mute and profile changes, and check frame counts and XRUNs. Stop on in-stream errors, repeated warnings or failed cleanup. Retest idle power, repeated switches, cold boot and resume. Revert to the known playback configuration on regression.
+3. **Compare HPF settings after capture.** Both generation 40 runs released all 11 route controls on `off`, but TX5/6 high-pass cutoffs stayed at 150 Hz instead of 4 Hz. The [codec](https://github.com/Kumar-Jy/linux/blob/578ad5fa057514e2f464c365b524a9489f522624/sound/soc/codecs/wcd934x.c#L5032-L5084) sets 150 Hz on power-up and reads the current value at power-down, not the old one. Only the test harness restored the prior values. Snapshot by control name before testing. For rollback, verify the card, closed PCMs and inactive routes before restoring only changed cutoffs to their recorded values. Recheck the full snapshot. Do not force 4 Hz in UCM.
+4. **Watch shutdown.** One TX5 [interrupt](https://github.com/Kumar-Jy/linux/blob/578ad5fa057514e2f464c365b524a9489f522624/sound/soc/codecs/wcd934x.c#L2277-L2310) about 151 ms after the 5 s client stopped reported `0x6` (underflow and port closed). No corresponding userspace XRUN was seen. It did not recur in the 8 s test but appeared again on generation 41. Compare natural and forced stops, timestamp PCM closure, mute and profile changes, and check frame counts and XRUNs. Stop on in-stream errors, repeated warnings or failed cleanup. Retest idle power, repeated switches, cold boot and resume. Revert to the known playback configuration on regression.
 
 ### SLPI
 
