@@ -36,6 +36,7 @@ assert config.boot.loader.systemd-boot.installDeviceTree;
 assert kernel.version == "7.3.11";
 assert kernel.modDirVersion == "7.3.11-krjy";
 assert kernel.nabuRevision == "578ad5fa057514e2f464c365b524a9489f522624";
+assert builtins.elem ../patches/qcom-spmi-sdam-size.patch kernel.patches;
 assert kernel.buildDTBs && kernel.target == "Image";
 assert deviceTree.enable && deviceTree.name == "qcom/sm8150-xiaomi-nabu.dtb";
 assert !config.boot.initrd.includeDefaultModules;

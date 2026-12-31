@@ -14,6 +14,13 @@ let
         shallow = true;
       };
       extraPassthru.nabuRevision = rev;
+      kernelPatches = [
+        {
+          name = "qcom-spmi-sdam-size";
+          patch = ./patches/qcom-spmi-sdam-size.patch;
+        }
+      ]
+      ++ (args.kernelPatches or [ ]);
 
       # Use the board defconfig alone: sm8150.config changes both the
       # release suffix and whether the display stack needs initrd modules.

@@ -15,6 +15,7 @@ let
       ../flake.nix
       ../kernel.nix
       ../nixpkgs.nix
+      ../patches/qcom-spmi-sdam-size.patch
       ./source.nix
       ./source.sh
     ];

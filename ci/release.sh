@@ -20,6 +20,9 @@ audit() {
   while IFS= read -r file; do
     [[ -s $source/patches/$file ]] || die "missing kernel patch $file"
   done < "$source/patches/series"
+  local sdam=qcom-spmi-sdam-size.patch
+  grep -Fxq "$sdam" "$source/patches/series" || die "missing SDAM patch in series"
+  cmp "$source/patches/$sdam" "$source/recipe/patches/$sdam" || die "SDAM recipe patch mismatch"
   for root in "$image" "$modules"; do
     cmp "$source/COPYING" "$root/share/licenses/linux-nabu/COPYING"
     cmp "$source/LICENSES/preferred/GPL-2.0" "$root/share/licenses/linux-nabu/LICENSES/preferred/GPL-2.0"
