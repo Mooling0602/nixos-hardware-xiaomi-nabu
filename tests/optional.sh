@@ -7,7 +7,8 @@ trap 'rm -rf -- "${tmp:?}"' EXIT
 # Use a private loader and replace only the card ID normally supplied by ALSA.
 export ALSA_CONFIG_UCM2="$tmp" ALSA_CONFIG_PATH=/dev/null
 printf '%s\n' 'Syntax 4' 'UseCasePath.test { Directory "conf.d/sm8150" File "Xiaomi-Pad5-nabu-K82.conf" }' > "$tmp/ucm.conf"
-cp -r ucm2/conf.d "$tmp/"
+mkdir -p "$tmp/conf.d/sm8150"
+cp ucm2/conf.d/sm8150/Xiaomi-Pad5-nabu-K82.conf "$tmp/conf.d/sm8150/"
 mkdir -p "$tmp/Xiaomi/nabu"
 for src in ucm2/Xiaomi/nabu/*.conf; do
   jq -Rr 'split("${CardId}") | join("Fixture")' "$src" > "$tmp/Xiaomi/nabu/${src##*/}"
@@ -25,23 +26,52 @@ alsaucm -n open strict:nabu-offline dump json | jq -e '
   $both.Mic.Values.CaptureChannels == "2"
 ' >/dev/null
 
-# Both verbs share this file. It must never acquire mixer actions.
-if awk '/Sequence|cset|Capture/ { found = 1 } END { exit !found }' ucm2/Xiaomi/nabu/HiFi-Playback.conf; then
-  echo "Playback must not depend on capture or change controls" >&2
-  exit 1
-fi
+# The card and shared playback definitions must not change mixer controls.
+awk '/Sequence|cset|Capture/ { print FILENAME ": unexpected capture or mixer action"; exit 1 }' \
+  ucm2/conf.d/sm8150/Xiaomi-Pad5-nabu-K82.conf ucm2/Xiaomi/nabu/HiFi-Playback.conf
 
-# The offline dump does not execute cset. Guard the capture-only control set.
-awk -F "'" '
-  /cset/ {
-    if ($2 !~ /^(AMIC MUX[56]|ADC MUX[56]|CDC_IF TX[56] MUX|AIF1_CAP Mixer SLIM TX[56]|ADC[13] Volume|MultiMedia2 Mixer SLIMBUS_0_TX)$/) exit 1
-    seen[$2]++
+# Compare the four sequences in file order, including the exact control values.
+# Never execute mixer commands in the virtual-card test.
+awk '
+  /^[[:space:]]*#/ { next }
+  $1 == "SectionVerb" || $1 == "SectionDevice.\"Mic\"" { section = $1 }
+  /^}/ { section = "" }
+  $1 ~ /Sequence$/ { print section, $1; sequence = 1; next }
+  $1 == "]" { sequence = 0; next }
+  sequence && NF {
+    if ($1 != "cset") exit 1
+    sub(/^[[:space:]]*cset[[:space:]]+/, "")
+    print
   }
-  END {
-    if (length(seen) != 11) exit 1
-    for (control in seen) if (seen[control] != 2) exit 1
-  }
-' ucm2/Xiaomi/nabu/HiFi.conf
+' ucm2/Xiaomi/nabu/HiFi.conf > "$tmp/routes"
+diff -u - "$tmp/routes" <<'EOF'
+SectionVerb EnableSequence
+"name='CDC_IF TX5 MUX' DEC5"
+"name='CDC_IF TX6 MUX' DEC6"
+"name='AIF1_CAP Mixer SLIM TX5' 1"
+"name='AIF1_CAP Mixer SLIM TX6' 1"
+"name='MultiMedia2 Mixer SLIMBUS_0_TX' 1"
+SectionVerb DisableSequence
+"name='MultiMedia2 Mixer SLIMBUS_0_TX' 0"
+"name='AIF1_CAP Mixer SLIM TX5' 0"
+"name='AIF1_CAP Mixer SLIM TX6' 0"
+"name='CDC_IF TX5 MUX' ZERO"
+"name='CDC_IF TX6 MUX' ZERO"
+SectionDevice."Mic" EnableSequence
+"name='AMIC MUX5' ADC3"
+"name='AMIC MUX6' ADC1"
+"name='ADC MUX5' AMIC"
+"name='ADC MUX6' AMIC"
+"name='ADC1 Volume' 1"
+"name='ADC3 Volume' 1"
+SectionDevice."Mic" DisableSequence
+"name='ADC1 Volume' 0"
+"name='ADC3 Volume' 0"
+"name='AMIC MUX5' ZERO"
+"name='AMIC MUX6' ZERO"
+"name='ADC MUX5' DMIC"
+"name='ADC MUX6' DMIC"
+EOF
 
 # The SLPI importer must not include files adjacent to the selected image.
 mkdir "$tmp/private"

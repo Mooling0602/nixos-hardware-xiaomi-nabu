@@ -69,7 +69,7 @@ All options below are under `hardware.xiaomi-nabu`. Enable one at a time.
 - **Microphone:** set `hardware.xiaomi-nabu.audio.ucmPackage = pkgs.callPackage ./xiaomi-nabu/ucm.nix { };` to test the [board profile](ucm.nix). `HiFi` pairs playback with capture. `HiFi-Playback` exposes the same speakers without a capture dependency. It does not initialize the amplifiers. The host must allow UCM and keep a single proven playback setup.
 - **Sensors:** [slpi-firmware.nix](slpi-firmware.nix) packages one private, uncompressed nabu image with `pkgs.callPackage ./xiaomi-nabu/slpi-firmware.nix { image = ./private/slpi_nb.mbn; }`. This example only produces a package. **Do not add it to `hardware.firmware` yet:** the kernel can start SLPI automatically, even without `remoteproc.enable`. The sensor registry and userspace are not included.
 
-Neither feature has passed device acceptance. Review [test prerequisites](TESTING.md#microphone-and-slpi) and [provenance](THIRD_PARTY.md#microphone-and-slpi) first.
+Stereo capture and clap pickup passed in a temporary setup. Before integration, review [release, filter and input-volume checks](TESTING.md#host-integration-checks) and [provenance](THIRD_PARTY.md#microphone-and-slpi). SLPI remains unverified.
 
 See [validation and rollback](TESTING.md) before deployment. The separate `6.17` branch is a comparison profile, not a dependency.
 
