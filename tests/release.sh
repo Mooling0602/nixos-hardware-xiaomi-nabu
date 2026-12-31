@@ -18,7 +18,11 @@ for root in "$image" "$mods"; do
   mkdir -p "$root/share/licenses/linux-nabu"
   cp -R "$linux"/{COPYING,LICENSES} "$root/share/licenses/linux-nabu/"
 done
-bash ci/source.sh "$tmp/example.patch"
+storePatch="$tmp/0123456789abcdfghijklmnpqrsvwxyz-randstruct-provide-seed-5.19.patch"
+echo randstruct > "$storePatch"
+bash ci/source.sh "$storePatch" "$tmp/example.patch"
+printf '%s\n' randstruct-provide-seed-5.19.patch example.patch | cmp - "$src/patches/series"
+cmp "$src/patches/randstruct-provide-seed-5.19.patch" "$storePatch"
 cmp "$src/patches/example.patch" "$tmp/example.patch"
 tar --zstd -tf "$src/linux.tar.zst" | grep -Fx ./COPYING
 

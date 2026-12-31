@@ -15,6 +15,10 @@ printf '%s\n' "$revision" > "$out/linux-revision"
 : > "$out/patches/series"
 for patch in "$@"; do
   name=$(basename "$patch")
+  # A store hash in either the filename or series creates a Nix reference.
+  if [[ $name =~ ^[0-9abcdfghijklmnpqrsvwxyz]{32}-(.+)$ ]]; then
+    name=${BASH_REMATCH[1]}
+  fi
   test ! -e "$out/patches/$name"
   cp -L "$patch" "$out/patches/$name"
   printf '%s\n' "$name" >> "$out/patches/series"
