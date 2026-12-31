@@ -19,7 +19,7 @@ bash ci/check.sh
 向原仓库的 `main` 推送时，[工作流](.github/workflows/kernel.yml)按**最后一条提交的标题**选择作业。前缀不区分大小写。
 
 - `docs` 和 `chore` 跳过所有作业，无论是否带作用域或 `!`（如 `docs:`、`chore!:`、`docs(kernel)!:`）。GitHub 仍可能显示一条已跳过的运行记录。
-- `ci(no-build):` 和 `ci(no-build)!:` 只运行 `check`。
+- 其他任意类型的提交只要作用域恰为 `no-build`，就只运行 `check`（如 `feat(no-build):`、`fix(no-build)!:`、`ci(no-build):`）。在描述或正文中提到该标记不生效。
 - 其他标题依次执行 `check`、[原生 ARM64](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) 构建、产物审计并发布到 `xiaomi-nabu`。
 
 若同批推送中较早的提交需要发布，请分开推送，或将触发完整流程的提交放在最后。目标为 `main` 的 PR 始终只运行 `check`。手动运行不看提交标题，默认只构建验证，不发布。

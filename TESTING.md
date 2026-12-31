@@ -19,7 +19,7 @@ With a cached [kernel source](kernel.nix) and real firmware packages, the test a
 On pushes to the original repository’s `main`, the [workflow](.github/workflows/kernel.yml) uses the **last commit’s subject** to select jobs. Prefixes are case-insensitive.
 
 - `docs` and `chore` skip all jobs, with or without a scope or `!` (e.g. `docs:`, `chore!:`, `docs(kernel)!:`). GitHub may still show a skipped run.
-- `ci(no-build):` and `ci(no-build)!:` run only `check`.
+- For any other type, the exact `no-build` scope runs only `check` (e.g. `feat(no-build):`, `fix(no-build)!:`, `ci(no-build):`). Mentions in the description or body do not count.
 - All other subjects run `check`, build on [native ARM64](https://docs.github.com/en/actions/reference/runners/github-hosted-runners), audit the outputs and publish to `xiaomi-nabu`.
 
 Split mixed pushes or end with a full-build commit if earlier changes need publishing. PRs targeting `main` always run only `check`. Manual runs ignore the subject and default to building without publishing.

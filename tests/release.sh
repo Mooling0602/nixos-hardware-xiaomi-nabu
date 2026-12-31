@@ -1,6 +1,26 @@
 #!/usr/bin/env bash
 # Exercise the release gates with tiny archives and no network access.
 set -euo pipefail
+
+# Pushes reaching check may opt out of the kernel job by scope.
+expect_build() {
+  local actual
+  actual=$(jq -n --arg message "$2" '{head_commit: {message: $message}}' | jq -r -f ci/kernel-build.jq)
+  if [[ $actual != "$1" ]]; then
+    printf 'Unexpected kernel decision %s for %q\n' "$actual" "$2" >&2
+    exit 1
+  fi
+}
+expect_build false 'ci(no-build): adjust checks'
+expect_build false 'feat(no-build): enable audio'
+expect_build false 'FIX(NO-BUILD)!: change defaults'
+expect_build false 'custom-type(no-build): custom scope'
+expect_build true 'feat(audio): enable audio'
+expect_build true 'fix(no-build-extra): update kernel'
+expect_build true 'fix: mention ci(no-build): in text'
+expect_build true $'build: update kernel\n\nci(no-build): in body only'
+expect_build true ''
+
 tmp=$(mktemp -d)
 trap 'rm -rf -- "${tmp:?}"' EXIT
 export tmp GITHUB_STEP_SUMMARY="$tmp/summary" GITHUB_SHA=test CACHIX_AUTH_TOKEN=fixture

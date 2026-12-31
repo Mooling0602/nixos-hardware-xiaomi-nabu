@@ -28,10 +28,18 @@ jobs:
        !startsWith(github.event.head_commit.message, 'chore('))
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    outputs:
+      build: ${{ steps.kernel-policy.outputs.build }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Check whether the push needs a kernel build
+        id: kernel-policy
+        if: github.event_name == 'push'
+        run: |
+          build=$(jq -r -f ci/kernel-build.jq "$GITHUB_EVENT_PATH")
+          echo "build=$build" >> "$GITHUB_OUTPUT"
       - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32
       - name: Lint and evaluate without fetching Linux
         run: |
@@ -44,9 +52,7 @@ jobs:
       github.repository == 'Mooling0602/nixos-hardware-xiaomi-nabu' &&
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'workflow_dispatch' ||
-       (github.event_name == 'push' && !github.event.deleted &&
-        !startsWith(github.event.head_commit.message, 'ci(no-build):') &&
-        !startsWith(github.event.head_commit.message, 'ci(no-build)!:')))
+       (github.event_name == 'push' && !github.event.deleted && needs.check.outputs.build == 'true'))
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 355
     concurrency: nabu-kernel-main
