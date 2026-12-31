@@ -4,13 +4,13 @@
 
 ## 离线检查
 
-在仓库根目录运行，需要 Bash、`nix-command`、flakes、jq、zstd、nixfmt、ShellCheck、actionlint，并缓存[固定的 nixpkgs](nixpkgs.nix)。此检查不会编译 Linux 或激活系统。
+在仓库根目录运行，需要 Bash、`nix-command`、flakes、jq、zstd、nixfmt、ShellCheck、actionlint、alsaucm，并缓存[固定的 nixpkgs](nixpkgs.nix)。此检查不会编译 Linux 或激活系统。
 
 ```sh
 bash ci/check.sh
 ```
 
-检查覆盖模块导出、默认值、内核配置请求、主机覆盖和[可选服务](tests/features.nix)。功能测试使用替代内核及空 UCM 包。测试根设备是占位符，不可部署。
+检查覆盖模块导出、默认值、内核配置请求、主机覆盖和[可选服务](tests/features.nix)。功能测试使用替代内核。[可选包测试](tests/optional.sh)用虚拟声卡解析 UCM 端点，不访问真实音频流或固件。测试根设备是占位符，不可部署。
 
 已有[内核源码](kernel.nix)缓存和实际固件包时，可用 `{ full = true; firmware = [ … ]; }` 代替测试参数 `{}`，进一步求值内核、initrd、系统派生和引导器的 DTB 路径。首次取源可能需要较大下载量。完整求值不等于构建。
 
@@ -71,6 +71,10 @@ printf '%s\n' "$source"
 | 其他外设 | 分别测试 USB 主机和供电角色、键盘、传感器、摄像头及硬件编解码。仅有设备节点不能证明功能可用。 |
 
 记录固定版本、硬件变体、测试次数、故障表现和回退结果。分别记录求值、构建、启动及各项功能，移除私人路径、设备标识和网络信息。
+
+## 麦克风
+
+- **麦克风**：启用前核对声卡长名 `Xiaomi-Pad5-nabu-K82`、MultiMedia1 播放和 MultiMedia2 录音。主机禁用 UCM 或固定播放 PCM 的规则可能隐藏录音设备。经许可后验证两个声道，排除静音和输出回环；停用 Mic 设备后确认 SLIMBUS TX 路由已关闭。复测播放及休眠恢复。如有异常，移除该配置并恢复原主机规则。
 
 ## 核对 UPower 充放电状态
 

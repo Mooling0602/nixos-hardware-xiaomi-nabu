@@ -4,13 +4,13 @@
 
 ## Offline checks
 
-Run at the checkout root with Bash, `nix-command`, flakes, jq, zstd, nixfmt, ShellCheck, actionlint and the [pinned nixpkgs](nixpkgs.nix) cached. This does not build Linux or activate a system.
+Run at the checkout root with Bash, `nix-command`, flakes, jq, zstd, nixfmt, ShellCheck, actionlint, alsaucm and the [pinned nixpkgs](nixpkgs.nix) cached. This does not build Linux or activate a system.
 
 ```sh
 bash ci/check.sh
 ```
 
-These check module exports, defaults, requested kernel settings, overrides and [optional services](tests/features.nix). The feature tests use a substitute kernel and an empty UCM package. The test root is fictional. Do not deploy it.
+These check module exports, defaults, requested kernel settings, overrides and [optional services](tests/features.nix). Feature tests use a substitute kernel. [Package tests](tests/optional.sh) parse UCM endpoints with a virtual card, without audio streams or real firmware. The test root is fictional. Do not deploy it.
 
 With a cached [kernel source](kernel.nix) and real firmware packages, the test accepts `{ full = true; firmware = [ … ]; }` instead of `{}` to evaluate the kernel, initrd, system derivations and boot loader DTB path. A first fetch can be large. Full evaluation is not a build.
 
@@ -71,6 +71,10 @@ No row below has passed on this branch. Keep a bootable control and independent 
 | Other devices | Test USB host and power roles, keyboard, sensors, cameras and hardware codecs individually. A device node is not proof of function. |
 
 Record pins, hardware variant, test count, symptoms and rollback outcome. Keep evaluation, build, boot and individual runtime results separate. Redact private paths, identifiers and network details.
+
+## Microphone
+
+- **Microphone:** check the card long name `Xiaomi-Pad5-nabu-K82`, MultiMedia1 playback and MultiMedia2 capture before opting in. A host rule disabling UCM or forcing a playback PCM can hide capture. With permission, check both channels, rule out silence and output loopback, and confirm the SLIMBUS TX route closes when the Mic device is disabled. Recheck playback and resume. If either fails, remove the profile and restore the prior host rules.
 
 ## Check the UPower battery state
 

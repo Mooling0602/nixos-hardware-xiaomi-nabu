@@ -62,7 +62,13 @@ a630_sqe.fw     a640_gmu.bin     a640_zap.mbn     novatek_nt36523_fw.bin
 | `earlyTouch.enable` | `false` | 将 SPI、Novatek 触控驱动和固件加入 initrd，不附带解锁界面。 |
 | `remoteproc.enable` | `false` | 运行 `tqftpserv`，在高通共享内存设备可用时启动 `rmtfs`。不要重复启用已有服务。 |
 | `wifiShutdown.enable` | `false` | 热重启卡死时，可尝试在关机阶段卸载 `ath10k_snoc`。驱动须为模块，正在使用时可能无法卸载。 |
-| `audio.ucmPackage` | `null` | 将经审核的 `share/alsa/ucm2` 配置与标准 ALSA 配置合并，供主机已启用的 PipeWire 和 WirePlumber 使用。不附带扬声器或麦克风路由。 |
+| `audio.ucmPackage` | `null` | 将经审核的 UCM2 配置与标准 ALSA 配置合并，供主机启用的 PipeWire 和 WirePlumber 使用。默认不启用任何路由。 |
+
+### 实验性麦克风软件包
+
+- **麦克风**：设置 `hardware.xiaomi-nabu.audio.ucmPackage = pkgs.callPackage ./xiaomi-nabu/ucm.nix { };` 可测试[板级配置](ucm.nix)。它声明扬声器播放设备并管理双麦克风录音路由，不初始化功放。主机须允许 UCM，并只保留一套已验证的播放配置。
+
+录音配置尚未通过真机验收。请先阅读[测试前提](TESTING.zh.md#麦克风)与[来源说明](THIRD_PARTY.zh.md#麦克风)。
 
 部署前请阅读[验证与回退](TESTING.zh.md)。独立的 `6.17` 分支仅用于对照，不是本分支的依赖。
 

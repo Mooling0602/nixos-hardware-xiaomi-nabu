@@ -11,6 +11,10 @@ Only original work is covered by [CC0-1.0](LICENSE). The repository does not shi
 
 Before distributing kernel binaries, including through a public cache, comply with [GPLv2 §3](https://www.gnu.org/licenses/old-licenses/gpl-2.0.html#section3). Provide complete corresponding source, including patches, configuration and build and installation scripts, with the required notices. Keep a matching source release accessible alongside the binaries; a revision alone is not a source release.
 
+## Microphone
+
+The optional profile uses the microphone mapping documented by [map220v in nabu-pkgs](https://github.com/Kumar-Jy/nabu-pkgs/blob/7038e805ef3a6582645d2c04d9dff2175eccad84/packages/alsa-ucm-conf-xiaomi-nabu/HiFi.conf) and controls observed on nabu. It does not ship that package, its speaker settings or its session policies.
+
 ## Firmware evidence: 6.17 reference only
 
 Of the eleven device files installed from [nabu-firmware `1`](https://gitlab.nura.eco/panpanpanpan/nabu-firmware/-/commit/d15fc36a670ef186ca32cdbc3e940ab18bcc2505), three matched files in [linux-firmware 20260810](https://gitlab.com/kernel-firmware/linux-firmware/-/blob/20260810/WHENCE) by SHA-256. For permitted uses, obtain the exact upstream files and follow their full terms. Do not apply these findings to other versions or to the entire archive.

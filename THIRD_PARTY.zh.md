@@ -11,6 +11,10 @@
 
 通过公共缓存等方式分发内核二进制前，须遵守 [GPLv2 第 3 条](https://www.gnu.org/licenses/old-licenses/gpl-2.0.html#section3)。提供完整的对应源码，包括补丁、配置、构建及安装脚本，并保留所需声明。将对应源码与二进制放在一起供接收者获取，仅列出修订号不等于提供源码。
 
+## 麦克风
+
+可选配置依据 [map220v 在 nabu-pkgs 中记录的麦克风映射](https://github.com/Kumar-Jy/nabu-pkgs/blob/7038e805ef3a6582645d2c04d9dff2175eccad84/packages/alsa-ucm-conf-xiaomi-nabu/HiFi.conf)和本机核实的控件编写。不附带该软件包、其扬声器参数或会话策略。
+
 ## 固件核查：仅适用于 6.17 对照版本
 
 从 [nabu-firmware `1`](https://gitlab.nura.eco/panpanpanpan/nabu-firmware/-/commit/d15fc36a670ef186ca32cdbc3e940ab18bcc2505) 安装的 11 个设备文件中，3 个与 [linux-firmware 20260810](https://gitlab.com/kernel-firmware/linux-firmware/-/blob/20260810/WHENCE) 中的文件 SHA-256 相同。若符合授权条件，优先取用对应的上游文件并遵守完整条款。结论不适用于其他版本或整个压缩包。

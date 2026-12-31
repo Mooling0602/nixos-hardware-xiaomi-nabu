@@ -62,7 +62,13 @@ All options below are under `hardware.xiaomi-nabu`. Enable one at a time.
 | `earlyTouch.enable` | `false` | Include SPI, Novatek touch and firmware in the initrd. This does not provide an unlock UI. |
 | `remoteproc.enable` | `false` | Run `tqftpserv` and start `rmtfs` when the Qualcomm memory device is available. Do not duplicate existing services. |
 | `wifiShutdown.enable` | `false` | Try removing modular `ath10k_snoc` at shutdown if warm reboots hang. Busy modules may not unload. |
-| `audio.ucmPackage` | `null` | Merge reviewed profiles under `share/alsa/ucm2` with standard ALSA profiles for host-enabled PipeWire and WirePlumber. No speaker or microphone routes are bundled. |
+| `audio.ucmPackage` | `null` | Merge reviewed UCM2 profiles with standard ALSA profiles for host-enabled PipeWire and WirePlumber. No routes are active by default. |
+
+### Experimental microphone package
+
+- **Microphone:** set `hardware.xiaomi-nabu.audio.ucmPackage = pkgs.callPackage ./xiaomi-nabu/ucm.nix { };` to test the [board profile](ucm.nix). It describes speaker playback and routes the internal microphone pair. It does not initialize the amplifiers. The host must allow UCM and keep a single proven playback setup.
+
+The profile has not passed device acceptance. Review [test prerequisites](TESTING.md#microphone) and [provenance](THIRD_PARTY.md#microphone) first.
 
 See [validation and rollback](TESTING.md) before deployment. The separate `6.17` branch is a comparison profile, not a dependency.
 

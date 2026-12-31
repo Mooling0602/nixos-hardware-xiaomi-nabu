@@ -35,7 +35,7 @@ jobs:
       - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32
       - name: Lint and evaluate without fetching Linux
         run: |
-          nix shell --impure --expr 'let p = import (import ./nixpkgs.nix) { config = {}; overlays = []; }; in [p.nixfmt p.shellcheck.bin p.actionlint p.zstd.bin]' \
+          nix shell --impure --expr 'let p = import (import ./nixpkgs.nix) { config = {}; overlays = []; }; in [p.nixfmt p.shellcheck.bin p.actionlint p.zstd.bin p.alsa-utils]' \
             -c bash ci/check.sh
 
   kernel:

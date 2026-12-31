@@ -28,8 +28,7 @@ let
         earlyTouch.enable = true;
         remoteproc.enable = true;
         wifiShutdown.enable = true;
-        # Synthetic package, not an audio route.
-        audio.ucmPackage = pkgs.emptyDirectory;
+        audio.ucmPackage = pkgs.callPackage ../ucm.nix { };
       };
     }
   );

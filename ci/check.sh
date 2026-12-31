@@ -8,6 +8,7 @@ done
 actionlint .github/workflows/kernel.yml
 shellcheck ci/*.sh tests/*.sh modules/*.sh
 bash tests/release.sh
+bash tests/optional.sh
 
 # A full flake check also realizes the Git source on native ARM.
 nix eval --option allow-import-from-derivation false --json --file tests/eval.nix --apply 'test: test {}'

@@ -9,7 +9,7 @@ Xiaomi Pad 5 only (`xiaomi,nabu`, `qcom,sm8150`, AArch64). Independent preparati
 - [Kernel](kernel.nix): [Kumar-Jy/linux](https://github.com/Kumar-Jy/linux/tree/578ad5fa057514e2f464c365b524a9489f522624) at `578ad5fa057514e2f464c365b524a9489f522624`. Use `nabu_defconfig`, not the extra `sm8150.config` fragment which changes module placement and release suffix. Expect `7.3.11-krjy`, EFI Image and `qcom/sm8150-xiaomi-nabu.dtb`. UFS, PHY, MSM, panel and backlight should be built in. The recipe requests modular touch, ath10k, Bluetooth UART and audio.
 - [Firmware](modules/firmware.nix): built-in MSM needs explicit initrd paths. The touch driver is `nt36523_ts`, not the panel. [Local packaging](firmware.nix) maps flat files with priority 4. A system build checks the merged firmware tree, not license, authenticity, calibration, actual loading or initrd contents.
 - [Qualcomm](modules/qualcomm.nix): QRTR and PD mapping belong in the kernel. The [TFTP server](https://github.com/linux-msm/tqftpserv/blob/408ca1ed5e4e0a9ac3650b13d3f3c60079b3e2a3/translate.c) tries the sysfs firmware path first and supports zstd. The rmtfs device can arrive late. The optional ath10k workaround runs on shutdown, not on a normal service restart.
-- [Audio](modules/audio.nix): merge reviewed UCM2 fragments with standard profiles for the selected PipeWire service scope. No fixed card number, mixer script or bundled routes.
+- [Audio](modules/audio.nix): merge reviewed UCM2 fragments with standard profiles for the selected PipeWire service scope. The optional [nabu profile](ucm.nix) routes MM2 capture, not the MM1 amplifier setup. A host UCM bypass prevents discovery. Capture remains unverified.
 
 ## Evidence and unresolved risks
 
