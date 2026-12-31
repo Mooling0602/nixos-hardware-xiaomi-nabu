@@ -16,7 +16,15 @@ bash ci/check.sh
 
 ## 内核构建和 Cachix
 
-[工作流](.github/workflows/kernel.yml)对 `main` 的推送和 PR 进行无缓存令牌检查。[发布测试](tests/release.sh)使用小型样例和模拟上传。只有在原仓库 `main` 手动运行时才会在[原生 ARM64](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) 上编译内核。注意磁盘空间和[作业时限](https://docs.github.com/en/actions/reference/limits)。完整 Flake 检查即使使用 `--no-build` 也可能拉取内核源码。
+向原仓库的 `main` 推送时，[工作流](.github/workflows/kernel.yml)按**最后一条提交的标题**选择作业。前缀不区分大小写。
+
+- `docs` 和 `chore` 跳过所有作业，无论是否带作用域或 `!`（如 `docs:`、`chore!:`、`docs(kernel)!:`）。GitHub 仍可能显示一条已跳过的运行记录。
+- `ci(no-build):` 和 `ci(no-build)!:` 只运行 `check`。
+- 其他标题依次执行 `check`、[原生 ARM64](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) 构建、产物审计并发布到 `xiaomi-nabu`。
+
+若同批推送中较早的提交需要发布，请分开推送，或将触发完整流程的提交放在最后。目标为 `main` 的 PR 始终只运行 `check`。手动运行不看提交标题，默认只构建验证，不发布。
+
+`check` 无需缓存令牌。[发布测试](tests/release.sh)使用小型样例和模拟上传。注意磁盘空间和[作业时限](https://docs.github.com/en/actions/reference/limits)。完整 Flake 检查即使使用 `--no-build` 也可能拉取内核源码。
 
 在 `aarch64-linux` 上从干净检出复现构建，不发布：
 
@@ -30,9 +38,9 @@ GITHUB_STEP_SUMMARY=/dev/stdout bash ci/release.sh check
 
 ### 维护者操作
 
-1. 保护 `main` 和 GitHub 的 `cachix` 环境，限制仅 `main` 可部署并要求审核。只把限定写入 `xiaomi-nabu` 的 `CACHIX_AUTH_TOKEN` 设为该环境的 Secret。仅发布时需要令牌。
-2. 运行 **Nabu kernel**，先不勾选 `publish`。审核体积、源码和结果。变量 `NABU_MAX_MIB` 默认限制单次发布在 Cachix 压缩前的 NAR 总量不超过 700 MiB，**并非实时剩余容量检查**。每次发布前核对账户总占用，包括其他缓存和保留的源码 pin。
-3. 确保 `main` 还是已审核的提交，勾选 `publish` 再次运行，届时会重新构建。自动上传已关闭。流程核对公钥和 `main`，先上传、固定并验证源码，再发布内核和模块，并检查 pin 目标、签名和远端内容。更新不是原子操作；部分失败时检查三个 pin 后重试同一版本。
+1. 保护 `main`，在合并或推送前审核变更。限制 GitHub 的 `cachix` 环境仅允许 `main` 部署。只把限定写入 `xiaomi-nabu` 的 `CACHIX_AUTH_TOKEN` 设为该环境的 Secret，仅发布步骤接收令牌。
+2. 关注账户总占用，包括其他缓存和保留的源码 pin。`NABU_MAX_MIB` 默认限制单次发布的未压缩 NAR 总量不超过 700 MiB，**并非实时剩余容量检查**。
+3. 流程核对公钥和 `main`，先上传、固定并验证源码，再发布内核和模块，并检查 pin 目标、签名和远端内容。更新不是原子操作。部分失败时先检查三个 pin。要重试当前 `main`，手动运行 **Nabu kernel** 并勾选 `publish`；不勾选则只构建和验证，不发布。
 
 ### 对应源码和保留策略
 
@@ -47,7 +55,7 @@ nix copy --from https://xiaomi-nabu.cachix.org "$source"
 printf '%s\n' "$source"
 ```
 
-[固定项](https://docs.cachix.org/pins) `nabu-aarch64-linux-kernel` 与 `nabu-aarch64-linux-modules` 各保护最新一版。旧二进制解除保护后仍可能可以下载。任一二进制仍在分发时，不要删除对应源码 pin，并保留备份。[垃圾回收](https://docs.cachix.org/garbage-collection)在同一账户的多个缓存间进行，不按子域名隔离。工作流不会自动删除 pin。
+[固定项](https://docs.cachix.org/pins) `nabu-aarch64-linux-kernel` 与 `nabu-aarch64-linux-modules` 各保护最新一版。旧二进制解除保护后仍可能可以下载。任一二进制仍在分发时，不要删除对应源码 pin，并保留备份。[垃圾回收](https://docs.cachix.org/garbage-collection)在账户达到存储上限时跨缓存执行，不由 pin 更新触发。工作流不会自动删除 pin。
 
 ## 真机验收
 

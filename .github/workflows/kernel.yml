@@ -17,6 +17,15 @@ permissions:
 
 jobs:
   check:
+    if: >-
+      github.event_name != 'push' ||
+      (!github.event.deleted &&
+       !startsWith(github.event.head_commit.message, 'docs:') &&
+       !startsWith(github.event.head_commit.message, 'docs!:') &&
+       !startsWith(github.event.head_commit.message, 'docs(') &&
+       !startsWith(github.event.head_commit.message, 'chore:') &&
+       !startsWith(github.event.head_commit.message, 'chore!:') &&
+       !startsWith(github.event.head_commit.message, 'chore('))
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -32,8 +41,12 @@ jobs:
   kernel:
     needs: check
     if: >-
-      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
-      github.repository == 'Mooling0602/nixos-hardware-xiaomi-nabu'
+      github.repository == 'Mooling0602/nixos-hardware-xiaomi-nabu' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'push' && !github.event.deleted &&
+        !startsWith(github.event.head_commit.message, 'ci(no-build):') &&
+        !startsWith(github.event.head_commit.message, 'ci(no-build)!:')))
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 355
     concurrency: nabu-kernel-main
@@ -56,13 +69,13 @@ jobs:
       - name: Verify outputs and report size
         run: bash ci/release.sh check
       - uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18.0.0
-        if: inputs.publish
+        if: github.event_name == 'push' || inputs.publish
         with:
           name: xiaomi-nabu
           skipPush: true
           skipAddingSubstituter: true
       - name: Verify source retention before publishing binaries
-        if: inputs.publish
+        if: github.event_name == 'push' || inputs.publish
         env:
           CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
         run: bash ci/release.sh publish

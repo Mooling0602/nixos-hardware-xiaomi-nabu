@@ -16,7 +16,15 @@ With a cached [kernel source](kernel.nix) and real firmware packages, the test a
 
 ## Kernel builds and Cachix
 
-The [workflow](.github/workflows/kernel.yml) checks pushes and PRs targeting `main` without a cache token. [Release tests](tests/release.sh) use tiny fixtures and mocked uploads. Only a manual run on the original repository’s `main` builds Linux on [native ARM64](https://docs.github.com/en/actions/reference/runners/github-hosted-runners). Check disk space and [job limits](https://docs.github.com/en/actions/reference/limits). A full flake check may fetch Linux even with `--no-build`.
+On pushes to the original repository’s `main`, the [workflow](.github/workflows/kernel.yml) uses the **last commit’s subject** to select jobs. Prefixes are case-insensitive.
+
+- `docs` and `chore` skip all jobs, with or without a scope or `!` (e.g. `docs:`, `chore!:`, `docs(kernel)!:`). GitHub may still show a skipped run.
+- `ci(no-build):` and `ci(no-build)!:` run only `check`.
+- All other subjects run `check`, build on [native ARM64](https://docs.github.com/en/actions/reference/runners/github-hosted-runners), audit the outputs and publish to `xiaomi-nabu`.
+
+Split mixed pushes or end with a full-build commit if earlier changes need publishing. PRs targeting `main` always run only `check`. Manual runs ignore the subject and default to building without publishing.
+
+`check` needs no cache token. [Release tests](tests/release.sh) use tiny fixtures and mocked uploads. Check disk space and [job limits](https://docs.github.com/en/actions/reference/limits). A full flake check may fetch Linux even with `--no-build`.
 
 To reproduce a build without publishing, run on `aarch64-linux` from a clean checkout:
 
@@ -30,9 +38,9 @@ The [audit](ci/release.sh) checks Image, the board DTB, driver files, notices, f
 
 ### Maintainer procedure
 
-1. Protect `main` and the GitHub `cachix` environment. Restrict deployments to `main` and require review. Set `CACHIX_AUTH_TOKEN` only as an environment secret with write access to `xiaomi-nabu` alone. The token is needed only for publication.
-2. Run **Nabu kernel** with `publish` unchecked. Review the sizes, source and results. The default `NABU_MAX_MIB` variable caps one publication at 700 MiB of total NAR bytes before Cachix compression. It is **not** a live free-space check. Check account usage including other caches and retained source pins before every release.
-3. Run again on the reviewed commit with `publish` enabled. The build runs again. Automatic uploads are disabled. The workflow verifies the public key and current `main`, then pushes, pins and verifies source before binaries. It checks pin targets, signatures and remote contents. On partial failure inspect all three pins and retry the same revision; updates are not atomic.
+1. Protect `main` and review changes before merging or pushing. Restrict the GitHub `cachix` environment to `main`. Set `CACHIX_AUTH_TOKEN` only as an environment secret with write access to `xiaomi-nabu` alone. Only the publish step receives it.
+2. Monitor account usage, including other caches and retained source pins. `NABU_MAX_MIB` limits a single publication to 700 MiB by default (total uncompressed NAR size), **not** the available storage.
+3. The workflow checks the public key and current `main`, then pushes, pins and verifies source before binaries. It checks pin targets, signatures and remote contents. Updates are not atomic. On partial failure, inspect all three pins. To retry the current `main`, run **Nabu kernel** manually with `publish` enabled. Leave it unchecked for a build and audit without publication.
 
 ### Corresponding source and retention
 
@@ -47,7 +55,7 @@ nix copy --from https://xiaomi-nabu.cachix.org "$source"
 printf '%s\n' "$source"
 ```
 
-The [pins](https://docs.cachix.org/pins) `nabu-aarch64-linux-kernel` and `nabu-aarch64-linux-modules` protect only the newest revision each. Older binaries can remain available after losing protection. Never expire a corresponding source pin while either binary is distributed. Keep a backup. [Garbage collection](https://docs.cachix.org/garbage-collection) operates across caches in one account, not per subdomain. No pin is deleted automatically by this workflow.
+The [pins](https://docs.cachix.org/pins) `nabu-aarch64-linux-kernel` and `nabu-aarch64-linux-modules` protect only the newest revision each. Older binaries can remain available after losing protection. Never expire a corresponding source pin while either binary is distributed. Keep a backup. [Garbage collection](https://docs.cachix.org/garbage-collection) runs across caches when the account reaches its storage limit, not when a pin advances. No pin is deleted automatically by this workflow.
 
 ## Device acceptance
 
