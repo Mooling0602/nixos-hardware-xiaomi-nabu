@@ -45,6 +45,11 @@ assert kernel.buildDTBs && kernel.target == "Image";
 assert deviceTree.enable && deviceTree.name == "qcom/sm8150-xiaomi-nabu.dtb";
 assert !config.boot.initrd.includeDefaultModules;
 assert config.hardware.graphics.enable && config.hardware.wirelessRegulatoryDatabase;
+assert !config.hardware.xiaomi-nabu.iris.allowFirmwareBoot;
+assert !config.hardware.xiaomi-nabu.iris.cachedCapture;
+assert config.hardware.xiaomi-nabu.iris.firmwareSha256 == null;
+assert !(config.environment.etc ? "modprobe.d/nabu-iris.conf");
+assert !(system.pkgs.lib.hasInfix "qcom_iris" config.boot.extraModprobeConfig);
 assert !(config.systemd.services ? rmtfs || config.systemd.services ? tqftpserv);
 assert !(config.systemd.services ? nabu-wifi-shutdown);
 assert

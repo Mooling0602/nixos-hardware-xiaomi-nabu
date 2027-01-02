@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Exercise UCM and SLPI packaging without opening a real card or using firmware.
+# Exercise UCM and firmware checks without hardware or real firmware.
 set -euo pipefail
 tmp=$(mktemp -d)
 trap 'rm -rf -- "${tmp:?}"' EXIT
@@ -113,3 +113,28 @@ printf '\177ELF\001\001fixture' > "$image"
 bash modules/install-slpi.sh "$image" "$tmp/out"
 cmp "$image" "$tmp/out/lib/firmware/qcom/sm8150/xiaomi/nabu/slpi_nb.mbn"
 test ! -e "$tmp/out/lib/firmware/qcom/sm8150/xiaomi/nabu/other.bin"
+
+# Hash the selected image after decompression, not the archive or its name.
+venus="$tmp/venus.mbn"
+printf fixture > "$tmp/payload"
+digest=$(sha256sum < "$tmp/payload")
+check_venus() { bash modules/check-venus.sh "$venus" "${digest%% *}"; }
+reject_venus() {
+  if check_venus 2>/dev/null; then
+    echo "Accepted missing, empty, corrupt or mismatched Venus firmware" >&2
+    exit 1
+  fi
+}
+reject_venus
+printf corrupt > "$venus.zst"
+reject_venus
+printf wrong | zstd -qc > "$venus.zst"
+reject_venus
+zstd -qfc "$tmp/payload" > "$venus.zst"
+check_venus
+: > "$venus"
+reject_venus
+printf wrong > "$venus"
+reject_venus
+cp "$tmp/payload" "$venus"
+check_venus

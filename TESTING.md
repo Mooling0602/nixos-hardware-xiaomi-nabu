@@ -10,7 +10,7 @@ Run at the checkout root with Bash, `nix-command`, flakes, jq, zstd, nixfmt, She
 bash ci/check.sh
 ```
 
-These check module exports, defaults, requested kernel settings, overrides and [optional services](tests/features.nix). Feature tests use a substitute kernel. [Package tests](tests/optional.sh) parse UCM endpoints with a virtual card and check SLPI installation with synthetic data, without audio streams or real firmware. The test root is fictional. Do not deploy it.
+These check module exports, defaults, requested kernel settings, overrides and [optional services](tests/features.nix). Feature tests use a substitute kernel. [Package tests](tests/optional.sh) parse UCM endpoints with a virtual card and check SLPI installation and raw/compressed Venus digest handling with synthetic data, without audio streams or real firmware. The test root is fictional. Do not deploy it.
 
 With a cached [kernel source](kernel.nix) and real firmware packages, the test accepts `{ full = true; firmware = [ … ]; }` instead of `{}` to evaluate the kernel, initrd, system derivations and boot loader DTB path. A first fetch can be large. Full evaluation is not a build.
 
@@ -70,7 +70,8 @@ Keep a tested 7.3.11 boot entry and independent recovery. Protect the previous s
 | Qualcomm and radio | Check remote processor state, service logs and restart counts. Test cold boot, Wi-Fi traffic and reconnection after five warm reboots. Compare the shutdown workaround only with recovery available. Stop on the first hang. Remove workarounds once repeated tests pass without them. Test Bluetooth pairing and coexistence separately. |
 | Audio | Verify UCM selection, amplifier protection and calibration first. Do not run a second mixer script or raise gain. With approval, start muted, test briefly at low volume, then check capture and resume separately. Mute and stop on pops, distortion or heat. |
 | Power and time | Compare unplugged and plugged readings, battery trends and temperature, not just the icon. Stop on overheating. Check the clock before network sync, suspend drain, power key, cover wake and Wi-Fi after repeated resume. |
-| Other devices | Test USB host and power roles, keyboard, sensors, cameras and hardware codecs individually. A device node is not proof of function. |
+| Video | Start with [Iris preflight](VIDEO.md). Do not open codec nodes without separate approval. |
+| Other devices | Test USB host and power roles, keyboard, sensors, and cameras individually. A device node is not proof of function. |
 
 Record the software versions, hardware variant, test conditions, expected behavior and observed results. Distinguish evaluation, build, boot and runtime tests. Omit local deployment numbers, private paths, identifiers and network details.
 

@@ -87,6 +87,9 @@ nix eval --raw --no-write-lock-file --override-input nabu github:Mooling0602/nix
 | `remoteproc.enable` | `false` | 运行 `tqftpserv`，在高通共享内存设备可用时启动 `rmtfs`。不要重复启用已有服务。 |
 | `wifiShutdown.enable` | `false` | 热重启卡死时，可尝试在关机阶段卸载 `ath10k_snoc`。驱动须为模块，正在使用时可能无法卸载。 |
 | `audio.ucmPackage` | [板级 UCM](ucm.nix) | 替换音频配置包，或设为 `null` 退出默认音频方案。 |
+| `iris.firmwareSha256` | `null` | 仅核验合并后的 Venus 镜像，不放行启动。见 [Iris 预检与风险](VIDEO.zh.md)。 |
+| `iris.allowFirmwareBoot` | `false` | 仅限已审核的实验，要求固件摘要。探测任一节点就可能使系统挂死。 |
+| `iris.cachedCapture` | `false` | 单独试验 CAPTURE MMAP 缓存，要求已放行固件启动。 |
 
 ### 实验性 SLPI 软件包
 

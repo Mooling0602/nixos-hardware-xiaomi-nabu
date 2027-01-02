@@ -2,6 +2,7 @@
 {
   imports = [
     ./modules/firmware.nix
+    ./modules/iris.nix
     ./modules/qualcomm.nix
     ./modules/audio.nix
   ];

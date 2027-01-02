@@ -87,6 +87,9 @@ All options below are under `hardware.xiaomi-nabu`.
 | `remoteproc.enable` | `false` | Run `tqftpserv` and start `rmtfs` when the Qualcomm memory device is available. Do not duplicate existing services. |
 | `wifiShutdown.enable` | `false` | Try removing modular `ath10k_snoc` at shutdown if warm reboots hang. Busy modules may not unload. |
 | `audio.ucmPackage` | [Board UCM](ucm.nix) | Replace the audio profiles or set `null` to opt out of the audio defaults. |
+| `iris.firmwareSha256` | `null` | Check the merged Venus image without allowing boot. See [Iris preflight and risks](VIDEO.md). |
+| `iris.allowFirmwareBoot` | `false` | Reviewed trials only. Requires a firmware digest. Probing either node could hang the system. |
+| `iris.cachedCapture` | `false` | Trial cacheable CAPTURE MMAP buffers separately. Requires firmware boot permission. |
 
 ### Experimental SLPI package
 
